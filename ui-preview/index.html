@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>拾光 UI 方向对照</title>
+<style>
+  body { background: #F3F5F8; color: #1B2432; font-family: "Microsoft YaHei UI", sans-serif; margin: 0; padding: 40px 48px 72px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: 1px; }
+  .sub { color: #6B7688; font-size: 14px; margin: 0 0 36px; }
+  section { margin-bottom: 56px; }
+  h2 { font-size: 20px; margin: 0 0 4px; }
+  section p { color: #5B6A7E; font-size: 14px; margin: 0 0 18px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; grid-column: 1 / -1; }
+  .shot { background: #fff; border: 1px solid #E1E6EE; border-radius: 12px; padding: 10px; box-shadow: 0 6px 18px rgba(27,36,50,0.06); }
+  .shot img { width: 100%; display: block; border-radius: 6px; }
+  .shot span { display: block; color: #6B7688; font-size: 12px; margin-top: 8px; text-align: center; }
+</style>
+</head>
+<body>
+  <h1>拾光 · 界面方向对照</h1>
+  <p class="sub">每套方向都给出深 / 浅两套主题的浏览页与编辑页。选定方向后，再全量铺到五个页面与关于 / 更新弹窗。</p>
+
+  <section>
+    <h2>纸间 · Editorial</h2>
+    <p>暖纸白、细线分栏、近直角卡片、朱砂色点缀，像一本装帧克制的画册。</p>
+    <div class="grid">
+      <div class="pair">
+        <div class="shot"><img src="1-paper/light-viewer.png" alt="浅色 浏览页"><span>浅色 · 浏览</span></div>
+        <div class="shot"><img src="1-paper/light-edit.png" alt="浅色 编辑页"><span>浅色 · 编辑</span></div>
+      </div>
+      <div class="pair">
+        <div class="shot"><img src="1-paper/dark-viewer.png" alt="深色 浏览页"><span>深色 · 浏览</span></div>
+        <div class="shot"><img src="1-paper/dark-edit.png" alt="深色 编辑页"><span>深色 · 编辑</span></div>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>晨雾 · Soft</h2>
+    <p>冷调浅蓝背景、白色悬浮卡片、大圆角与药丸按钮，层次轻、留白足。</p>
+    <div class="grid">
+      <div class="pair">
+        <div class="shot"><img src="2-mist/light-viewer.png" alt="浅色 浏览页"><span>浅色 · 浏览</span></div>
+        <div class="shot"><img src="2-mist/light-edit.png" alt="浅色 编辑页"><span>浅色 · 编辑</span></div>
+      </div>
+      <div class="pair">
+        <div class="shot"><img src="2-mist/dark-viewer.png" alt="深色 浏览页"><span>深色 · 浏览</span></div>
+        <div class="shot"><img src="2-mist/dark-edit.png" alt="深色 编辑页"><span>深色 · 编辑</span></div>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>夜航 · Studio</h2>
+    <p>近黑工作台、薄荷绿强调、紧凑密度与细分隔线，偏专业修图工具气质。</p>
+    <div class="grid">
+      <div class="pair">
+        <div class="shot"><img src="3-studio/light-viewer.png" alt="浅色 浏览页"><span>浅色 · 浏览</span></div>
+        <div class="shot"><img src="3-studio/light-edit.png" alt="浅色 编辑页"><span>浅色 · 编辑</span></div>
+      </div>
+      <div class="pair">
+        <div class="shot"><img src="3-studio/dark-viewer.png" alt="深色 浏览页"><span>深色 · 浏览</span></div>
+        <div class="shot"><img src="3-studio/dark-edit.png" alt="深色 编辑页"><span>深色 · 编辑</span></div>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

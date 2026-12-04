@@ -1,0 +1,32 @@
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.pyd
+*.egg-info/
+.venv/
+venv/
+env/
+
+# ---------- 打包 / 构建产物 ----------
+# PyInstaller 中间目录与成品
+work/build/
+work/dist/
+work/release/
+# PyInstaller 生成的分析缓存
+*.manifest
+
+# ---------- 外部资源 ----------
+# models 是指向外部模型目录的 junction，不入库
+work/models/
+
+# ---------- 运行缓存 / 本地工具产物 ----------
+.screenshots/
+.trae-html-share-packages/
+.trae/
+*.log
+*.tmp
+
+# ---------- 系统杂项 ----------
+.DS_Store
+Thumbs.db
+desktop.ini

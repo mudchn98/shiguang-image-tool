@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>拾光 5.3 · 晨雾 · Soft 界面预览</title>
+<style>
+  :root {
+    --bg: #EEF3FA; --card: #FFFFFF; --text: #1B2432; --sub: #5B6A7E;
+    --line: #DDE6F3; --accent: #2F6FEB;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    padding: 44px 32px 64px;
+  }
+  .wrap { max-width: 1360px; margin: 0 auto; }
+  header { margin-bottom: 36px; }
+  h1 { margin: 0 0 10px; font-size: 28px; letter-spacing: 1px; }
+  .lead { color: var(--sub); font-size: 15px; line-height: 1.8; margin: 0; }
+  .lead a { color: var(--accent); text-decoration: none; }
+  .note {
+    margin-top: 14px; padding: 12px 16px; background: #FFFFFF; border: 1px solid var(--line);
+    border-radius: 12px; color: var(--sub); font-size: 13px; line-height: 1.7;
+  }
+  section { margin-top: 44px; }
+  h2 { font-size: 19px; margin: 0 0 18px; display: flex; align-items: center; gap: 10px; }
+  h2::before {
+    content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+    display: inline-block;
+  }
+  .grid {
+    display: grid; gap: 22px;
+    grid-template-columns: repeat(auto-fill, minmax(430px, 1fr));
+  }
+  .card {
+    display: block; text-decoration: none; color: inherit;
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 14px; transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .card:hover { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(27,36,50,.10); }
+  .shot { border-radius: 12px; overflow: hidden; background: #E7EAF0; }
+  .shot img { display: block; width: 100%; height: auto; }
+  .cap { display: flex; align-items: center; justify-content: space-between; padding: 12px 4px 2px; }
+  .name { font-size: 14px; font-weight: 600; }
+  .tag { font-size: 12px; color: var(--sub); }
+  .dialog-grid { display: grid; gap: 22px; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
+  .small .shot { background: #E7EAF0; display: flex; justify-content: center; padding: 18px; }
+  .small .shot img { width: auto; max-width: 100%; }
+  footer { margin-top: 56px; color: var(--sub); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>拾光 5.3 · 晨雾 · Soft</h1>
+    <p class="lead">当前已接入主程序的视觉方案：冷调浅蓝背景、白色悬浮卡片、大圆角与药丸按钮，深浅两套主题。</p>
+    <div class="note">
+      本目录是「晨雾」接入后的成品预览。<code>ui-preview/1-paper</code>、<code>2-mist</code>、<code>3-studio</code>
+      是之前三套方向的新旧对比图，二者不混用。返回 <a href="../index.html">方向对比索引</a>。
+    </div>
+  </header>
+
+  <section>
+    <h2>浅色主题</h2>
+    <div class="grid">
+<a class="card" href="light-0-viewer.png" target="_blank"><div class="shot"><img src="light-0-viewer.png" alt="浅色浏览页"></div><div class="cap"><span class="name">浏览</span><span class="tag">浅色</span></div></a>
+<a class="card" href="light-1-collage.png" target="_blank"><div class="shot"><img src="light-1-collage.png" alt="浅色拼图页"></div><div class="cap"><span class="name">拼图</span><span class="tag">浅色</span></div></a>
+<a class="card" href="light-2-compress.png" target="_blank"><div class="shot"><img src="light-2-compress.png" alt="浅色压缩页"></div><div class="cap"><span class="name">压缩</span><span class="tag">浅色</span></div></a>
+<a class="card" href="light-3-edit.png" target="_blank"><div class="shot"><img src="light-3-edit.png" alt="浅色编辑页"></div><div class="cap"><span class="name">编辑</span><span class="tag">浅色</span></div></a>
+<a class="card" href="light-4-batch.png" target="_blank"><div class="shot"><img src="light-4-batch.png" alt="浅色批处理页"></div><div class="cap"><span class="name">批处理</span><span class="tag">浅色</span></div></a>
+<a class="card small" href="light-dialog-about.png" target="_blank"><div class="shot"><img src="light-dialog-about.png" alt="浅色关于弹窗"></div><div class="cap"><span class="name">关于弹窗</span><span class="tag">浅色</span></div></a>
+<a class="card small" href="light-dialog-update.png" target="_blank"><div class="shot"><img src="light-dialog-update.png" alt="浅色更新弹窗"></div><div class="cap"><span class="name">更新弹窗</span><span class="tag">浅色</span></div></a>
+    </div>
+  </section>
+
+  <section>
+    <h2>深色主题</h2>
+    <div class="grid">
+<a class="card" href="dark-0-viewer.png" target="_blank"><div class="shot"><img src="dark-0-viewer.png" alt="深色浏览页"></div><div class="cap"><span class="name">浏览</span><span class="tag">深色</span></div></a>
+<a class="card" href="dark-1-collage.png" target="_blank"><div class="shot"><img src="dark-1-collage.png" alt="深色拼图页"></div><div class="cap"><span class="name">拼图</span><span class="tag">深色</span></div></a>
+<a class="card" href="dark-2-compress.png" target="_blank"><div class="shot"><img src="dark-2-compress.png" alt="深色压缩页"></div><div class="cap"><span class="name">压缩</span><span class="tag">深色</span></div></a>
+<a class="card" href="dark-3-edit.png" target="_blank"><div class="shot"><img src="dark-3-edit.png" alt="深色编辑页"></div><div class="cap"><span class="name">编辑</span><span class="tag">深色</span></div></a>
+<a class="card" href="dark-4-batch.png" target="_blank"><div class="shot"><img src="dark-4-batch.png" alt="深色批处理页"></div><div class="cap"><span class="name">批处理</span><span class="tag">深色</span></div></a>
+<a class="card small" href="dark-dialog-about.png" target="_blank"><div class="shot"><img src="dark-dialog-about.png" alt="深色关于弹窗"></div><div class="cap"><span class="name">关于弹窗</span><span class="tag">深色</span></div></a>
+<a class="card small" href="dark-dialog-update.png" target="_blank"><div class="shot"><img src="dark-dialog-update.png" alt="深色更新弹窗"></div><div class="cap"><span class="name">更新弹窗</span><span class="tag">深色</span></div></a>
+    </div>
+  </section>
+
+  <footer>拾光 5.3 · 界面预览由离屏渲染导出，窗口四周留白用于展示圆角与投影。</footer>
+</div>
+</body>
+</html>
