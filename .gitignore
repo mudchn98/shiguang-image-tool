@@ -25,6 +25,8 @@ work/models/
 .trae/
 *.log
 *.tmp
+# 本地主题偏好记录
+.shiguang_theme
 
 # ---------- 系统杂项 ----------
 .DS_Store

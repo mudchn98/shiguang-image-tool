@@ -11,6 +11,28 @@ def _data_dir():
 
 
 APP_VERSION = "5.4"
+THEME_FILE = ".shiguang_theme"
+
+
+def _load_saved_theme():
+    """读取用户上次选择的主题；无记录或记录无效时默认浅色"""
+    p = os.path.join(_data_dir(), THEME_FILE)
+    try:
+        with open(p, encoding="utf-8") as f:
+            t = f.read().strip()
+        if t in ("light", "dark"):
+            return t
+    except Exception:
+        pass
+    return "light"
+
+
+def _save_theme(theme):
+    try:
+        with open(os.path.join(_data_dir(), THEME_FILE), "w", encoding="utf-8") as f:
+            f.write(theme)
+    except Exception as e:
+        log.info(f"保存主题失败: {e}")
 
 
 LOG_DIR = os.path.join(os.path.expanduser("~"), "拾光日志")
@@ -28,9 +50,9 @@ from PySide6.QtWidgets import (
     QFileDialog, QFrame, QStatusBar, QSizePolicy, QStackedWidget,
     QMenu, QMessageBox, QInputDialog, QSlider, QSpinBox, QGridLayout,
     QScrollArea, QButtonGroup, QRadioButton, QCheckBox, QLineEdit,
-    QProgressBar, QGroupBox, QDialog, QComboBox, QAbstractSpinBox
+    QProgressBar, QGroupBox, QDialog, QComboBox, QAbstractSpinBox, QAbstractItemView
 )
-from PySide6.QtCore import Qt, QSize, QPoint, QRect, QEvent
+from PySide6.QtCore import Qt, QSize, QPoint, QRect, QEvent, Signal
 from PySide6.QtGui import (
     QIcon, QPixmap, QAction, QImage, QPainter, QPen, QColor, QBrush,
     QLinearGradient, QRadialGradient, QPalette, QPainterPath, QPolygonF, QFont
@@ -1014,6 +1036,51 @@ def _collage_pixel_cells(cfg, cell_w, cell_h, spacing):
 def _is_image_file(path):
     return os.path.splitext(path)[1].lower() in IMG_EXTS
 
+
+def _dropped_image_paths(mime):
+    """从拖放数据里取出本地图片路径（忽略文件夹与非图片）"""
+    if not mime.hasUrls():
+        return []
+    paths = []
+    for url in mime.urls():
+        if not url.isLocalFile():
+            continue
+        p = url.toLocalFile()
+        if os.path.isfile(p) and _is_image_file(p):
+            paths.append(p)
+    return paths
+
+
+class DropListWidget(QListWidget):
+    """支持从资源管理器拖入图片的列表；拖入后发出 filesDropped(paths)"""
+
+    filesDropped = Signal(list)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAcceptDrops(True)
+        self.setDragDropMode(QAbstractItemView.DragDropMode.DropOnly)
+
+    def dragEnterEvent(self, event):
+        if _dropped_image_paths(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dragMoveEvent(self, event):
+        if _dropped_image_paths(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dropEvent(self, event):
+        paths = _dropped_image_paths(event.mimeData())
+        if paths:
+            self.filesDropped.emit(paths)
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
 # ─── 浏览页 ───
 class ViewerPage(QWidget):
     def __init__(self, app):
@@ -1344,11 +1411,12 @@ class CollagePage(QWidget):
         # 图片列表
         list_label = QLabel("图片列表（点击添加）"); list_label.setObjectName("SectionLabel")
         left.addWidget(list_label)
-        self.img_list = QListWidget(); self.img_list.setObjectName("FileList")
+        self.img_list = DropListWidget(); self.img_list.setObjectName("FileList")
         self.img_list.setMaximumHeight(200)
         # 点击列表空白处即可添加图片（与标题“（点击添加）”一致）
         self.img_list.viewport().setCursor(Qt.PointingHandCursor)
         self.img_list.viewport().installEventFilter(self)
+        self.img_list.filesDropped.connect(self._add_paths)
         left.addWidget(self.img_list)
         self.count_label = QLabel("已导入 0 张")
         self.count_label.setObjectName("SecondaryLabel")
@@ -1467,6 +1535,10 @@ class CollagePage(QWidget):
 
     def _add_images(self):
         files, _ = QFileDialog.getOpenFileNames(self, "选择图片", "", "图片 (*.jpg *.jpeg *.png *.bmp *.webp *.gif)")
+        self._add_paths(files)
+
+    def _add_paths(self, files):
+        """接收文件对话框或拖放传入的图片路径"""
         added = 0
         for f in files:
             if not _is_image_file(f) or not os.path.isfile(f): continue
@@ -1633,7 +1705,8 @@ class CompressPage(QWidget):
         left = QVBoxLayout(); left.setSpacing(8)
         g_list = QGroupBox("待压缩文件")
         left.addWidget(g_list)
-        self.file_list = QListWidget(); self.file_list.setObjectName("FileList")
+        self.file_list = DropListWidget(); self.file_list.setObjectName("FileList")
+        self.file_list.filesDropped.connect(self._add_paths)
         glay = QVBoxLayout(g_list); glay.setSpacing(8); glay.setContentsMargins(16, 20, 16, 16)
         glay.addWidget(self.file_list, stretch=1)
         btn_row = QHBoxLayout(); btn_row.setSpacing(8)
@@ -1726,6 +1799,10 @@ class CompressPage(QWidget):
 
     def _add_files(self):
         files, _ = QFileDialog.getOpenFileNames(self, "选择图片", "", "图片 (*.jpg *.jpeg *.png *.bmp *.webp *.gif)")
+        self._add_paths(files)
+
+    def _add_paths(self, files):
+        """接收文件对话框或拖放传入的图片路径"""
         added = 0
         for f in files:
             if _is_image_file(f) and f not in self.files:
@@ -2191,6 +2268,7 @@ class EditPage(QWidget):
     def __init__(self, app):
         super().__init__()
         self.app = app
+        self.setAcceptDrops(True)
         self.base = None
         self.original = None
         self.file_path = None
@@ -2429,6 +2507,28 @@ class EditPage(QWidget):
     def _open(self):
         path, _ = QFileDialog.getOpenFileName(self, "打开图片", "", "图片 (*.jpg *.jpeg *.png *.bmp *.webp)")
         if path: self._load(path)
+
+    def dragEnterEvent(self, event):
+        if _dropped_image_paths(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            super().dragEnterEvent(event)
+
+    def dragMoveEvent(self, event):
+        if _dropped_image_paths(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            super().dragMoveEvent(event)
+
+    def dropEvent(self, event):
+        paths = _dropped_image_paths(event.mimeData())
+        if not paths:
+            event.ignore()
+            return
+        self._load(paths[0])
+        if len(paths) > 1:
+            self.app.set_status(f"编辑页一次编辑一张，已打开 {os.path.basename(paths[0])}，其余 {len(paths) - 1} 张已忽略")
+        event.acceptProposedAction()
 
     def _load(self, path):
         try:
@@ -3259,7 +3359,7 @@ class MainWindow(QMainWindow):
         # ── 玻璃背景层（大椭圆光晕）──
         self._bg = GlassBackground(central)
         self._bg.lower()
-        self._current_theme = "dark"
+        self._current_theme = _load_saved_theme()
 
         # ── 自定义标题栏 ──
         title_bar = QFrame(); title_bar.setObjectName("TitleBar")
@@ -3352,7 +3452,8 @@ class MainWindow(QMainWindow):
                 "<p>• 五个页面与关于/更新弹窗统一换新；深 / 浅两套配色重新校准，输入框、滑块、进度条同步</p>"
                 "<p>• 修复旋转后已有裁剪与标注被抹掉、拼图 L 形与缺角布局错位、图片张数不足静默留白等问题</p>"
                 "<p>• 修复压缩 / 批处理删除原图偶发失败、批处理覆盖选项不生效、批处理运行中界面卡死</p>"
-                "<p>• 修复编辑页数字输入框内容看不见、窗口较窄时出现横向滚动条、复选与单选选中后没有标记</p>")
+                "<p>• 修复编辑页数字输入框内容看不见、窗口较窄时出现横向滚动条、复选与单选选中后没有标记</p>"
+                "<p>• 编辑页保存默认定位到原图所在目录；默认浅色主题并记住手动切换；拼图 / 压缩 / 编辑页支持从资源管理器拖入图片</p>")
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -3421,6 +3522,7 @@ class MainWindow(QMainWindow):
 
     def _toggle_theme(self):
         self._current_theme = "light" if self._current_theme == "dark" else "dark"
+        _save_theme(self._current_theme)
         self._apply_theme(self._current_theme)
 
     def _apply_theme(self, theme):
@@ -3471,8 +3573,8 @@ if __name__ == "__main__":
 
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
-    app._current_theme = "dark"
-    app.setStyleSheet(ui_skins.stylesheet(ui_skins.DEFAULT_SKIN, "dark"))
+    app._current_theme = _load_saved_theme()
+    app.setStyleSheet(ui_skins.stylesheet(ui_skins.DEFAULT_SKIN, app._current_theme))
 
     win = MainWindow()
     win.show()
