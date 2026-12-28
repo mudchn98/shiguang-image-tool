@@ -1,0 +1,287 @@
+﻿; ============================================================================
+; 拾光（Shiguang）Windows 安装器 — Inno Setup 6
+; ----------------------------------------------------------------------------
+; 用 build-installer.ps1 调用；也可用 Inno Setup 编译器直接打开本文件编译，
+; 此时使用下面的默认 define（AppVersion=5.2 / 不含 AI 模型）。
+;
+; 编译前必须存在的载荷（PyInstaller one-dir 产物）：
+;   <PayloadDir>\拾光.exe             ← 主程序（固定名推荐；沿用 拾光5.2.exe 也可，由 -DAppExe 传入）
+;   <PayloadDir>\_internal\...        ← Python 运行时 + PySide6/Qt 插件 + onnxruntime
+;   <PayloadDir>\_internal\models\... ← 仅当 IncludeModels=1 时需要
+;
+; 与程序的约定（不要在本脚本里破坏）：
+;   * main_qt.py 的 _data_dir() 以 “exe 所在目录” 作为数据目录，
+;     即 {app}\.shiguang_ver 必须可写，否则首启更新弹窗会每次弹出。
+;   * 模型按 {app}\_internal\models\{birefnet,rmbg,u2net} 解析（sys._MEIPASS）。
+;   * 安装器绝不写 .shiguang_ver，只允许在卸载时删除它。
+; ============================================================================
+
+#define AppName "拾光"
+#define AppIdGuid "A7C41D2E-5B93-4F18-8E6A-2D7C9B04F351"
+
+#ifndef AppVersion
+#define AppVersion "5.2"
+#endif
+#ifndef VerQuad
+#define VerQuad "5.2.0.0"
+#endif
+#ifndef AppExe
+; 固定名便于快捷方式/升级稳定；沿用带版本号的 拾光5.2.exe 时由构建脚本传入
+#define AppExe "拾光.exe"
+#endif
+#ifndef PayloadDir
+#define PayloadDir "..\dist\拾光"
+#endif
+#ifndef OutputDir
+#define OutputDir "Output"
+#endif
+; 0 = 安装包不带 AI 模型（模型许可待确认时的安全默认）
+; 1 = 模型作为可选组件随包分发（默认勾选，用户可取消）
+#ifndef IncludeModels
+#define IncludeModels 0
+#endif
+
+[Setup]
+; AppId 是升级身份：同一 GUID 会原地升级，改掉会变成并存的两个程序
+AppId={{{#AppIdGuid}}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppVerName={#AppName} {#AppVersion}
+AppPublisher=拾光 Shiguang
+AppPublisherURL=mailto:shiguang.app@qq.com
+AppSupportURL=mailto:shiguang.app@qq.com
+AppCopyright=Copyright (C) 2026 拾光 · MIT License
+VersionInfoVersion={#VerQuad}
+VersionInfoProductName={#AppName}
+VersionInfoCompany=拾光 Shiguang
+VersionInfoDescription={#AppName} {#AppVersion} 安装程序
+
+; 默认按用户安装：写入 %LOCALAPPDATA%\Programs，无需管理员，且 .shiguang_ver 可写。
+; 需要全机安装时用命令行 /ALLUSERS（或右键以管理员身份运行后加 /ALLUSERS）。
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=commandline
+DefaultDirName={autopf}\{#AppName}
+DefaultGroupName={#AppName}
+DisableProgramGroupPage=yes
+
+; 载荷为 64 位（PySide6 / onnxruntime 官方 wheel 仅 x64、arm64）
+ArchitecturesAllowed=x64
+ArchitecturesInstallIn64BitMode=x64
+MinVersion=10.0.17763
+
+OutputDir={#OutputDir}
+OutputBaseFilename=拾光-{#AppVersion}-安装包
+SetupIconFile=..\icon.ico
+UninstallDisplayIcon={app}\{#AppExe}
+UninstallDisplayName={#AppName} {#AppVersion}
+
+Compression=lzma2/max
+SolidCompression=yes
+; 载荷超过 2 GB（例如整包带模型）时需要分卷，编译时加 -DiskSpanning
+#ifdef DiskSpanning
+DiskSpanning=yes
+DiskSliceSize=max
+#endif
+
+WizardStyle=modern
+ShowLanguageDialog=auto
+CloseApplications=yes
+RestartApplications=no
+UsePreviousAppDir=yes
+UsePreviousGroup=yes
+SetupLogging=no
+
+[Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
+; Inno 官方包不自带简体中文语言文件；存在时自动启用
+#if FileExists(AddBackslash(CompilerPath) + "Languages\ChineseSimplified.isl")
+Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+#endif
+
+[Types]
+Name: "full"; Description: "完整安装（推荐）"
+Name: "compact"; Description: "精简安装（不含可选组件）"
+Name: "custom"; Description: "自定义安装"; Flags: iscustom
+
+[Components]
+Name: "main"; Description: "{#AppName} 主程序"; Types: full compact custom; Flags: fixed
+#if IncludeModels
+; 模型是独立可选组件：取消勾选则完全不落盘，程序启动后 AI 功能给出“模型缺失”提示
+Name: "models"; Description: "AI 抠图模型（BiRefNet-Portrait，本地 ONNX，体积较大）"; Types: full
+#endif
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
+[Dirs]
+; 仅全机安装（Program Files）时放宽 {app} 写权限：程序要在 exe 同目录写 .shiguang_ver，
+; 否则每次启动都会误判为首次运行而弹出更新说明。按用户安装不需要这条。
+Name: "{app}"; Permissions: users-modify; Check: IsAdminInstallMode
+
+[Files]
+; 主程序与运行时：排除 models 子目录，避免与 models 组件重复
+Source: "{#PayloadDir}\*"; DestDir: "{app}"; \
+    Excludes: "_internal\models\*,_internal\models"; \
+    Flags: ignoreversion recursesubdirs createallsubdirs
+; 说明文档与许可（版本日志供开始菜单查看；不参与 .shiguang_ver 判断）
+Source: "..\WHATSNEW.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+#if IncludeModels
+Source: "{#PayloadDir}\_internal\models\*"; DestDir: "{app}\_internal\models"; \
+    Components: models; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
+
+[Icons]
+Name: "{autoprograms}\{#AppName}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
+Name: "{autoprograms}\{#AppName}\版本更新日志"; Filename: "{sys}\notepad.exe"; Parameters: """{app}\WHATSNEW.md"""
+Name: "{autoprograms}\{#AppName}\卸载 {#AppName}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
+
+[Registry]
+; 供独立模型包/运维脚本定位安装目录（HKA = 管理员模式 HKLM，否则 HKCU）
+Root: HKA; Subkey: "Software\Shiguang"; ValueType: string; ValueName: "InstallPath"; ValueData: "{app}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Shiguang"; ValueType: string; ValueName: "Version"; ValueData: "{#AppVersion}"; Flags: uninsdeletevalue
+
+[Run]
+Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#AppName}}"; \
+    Flags: nowait postinstall skipifsilent
+
+[UninstallDelete]
+; 只清理程序自己产生的运行期标记；用户日志在 %USERPROFILE%\拾光日志，卸载时询问
+Type: files; Name: "{app}\.shiguang_ver"
+Type: dirifempty; Name: "{app}\_internal\models"
+Type: dirifempty; Name: "{app}\_internal"
+Type: dirifempty; Name: "{app}"
+
+[Code]
+const
+  ; 与上方 AppId 一致：Inno 的卸载项键名是 {AppId}_is1
+  UninstKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#AppIdGuid}}_is1';
+
+var
+  PrevVersion: String;
+  PrevModels: Cardinal;      // 2 = 未记录；0 = 上次没装模型；1 = 上次装了模型
+  ModelsSelected: Cardinal;  // 本次是否勾选 models 组件
+  ModelsRestored: Boolean;
+
+{ 取版本号第 Idx 段（0 起）的数字值，缺失按 0 计 }
+function VerPart(const V: String; Idx: Integer): Integer;
+var
+  I, N: Integer;
+  S: String;
+begin
+  N := 0;
+  S := '';
+  for I := 1 to Length(V) do
+  begin
+    if V[I] = '.' then
+    begin
+      Inc(N);
+      if N > Idx then
+        Break;
+    end
+    else if (N = Idx) and (V[I] >= '0') and (V[I] <= '9') then
+      S := S + V[I];
+  end;
+  Result := StrToIntDef(S, 0);
+end;
+
+{ 返回 1 / 0 / -1，仅比较前四段 }
+function CompareVer(const A, B: String): Integer;
+var
+  I, X, Y: Integer;
+begin
+  Result := 0;
+  for I := 0 to 3 do
+  begin
+    X := VerPart(A, I);
+    Y := VerPart(B, I);
+    if X > Y then
+    begin
+      Result := 1;
+      Exit;
+    end;
+    if X < Y then
+    begin
+      Result := -1;
+      Exit;
+    end;
+  end;
+end;
+
+function InitializeSetup(): Boolean;
+var
+  V: Cardinal;
+begin
+  Result := True;
+  ModelsSelected := 1;
+  ModelsRestored := False;
+  PrevVersion := '';
+  PrevModels := 2;
+
+  { 读已安装版本，用于降级提醒 }
+  if not RegQueryStringValue(HKCU, UninstKey, 'DisplayVersion', PrevVersion) then
+    RegQueryStringValue(HKLM, UninstKey, 'DisplayVersion', PrevVersion);
+
+  if CompareVer(PrevVersion, '{#AppVersion}') > 0 then
+    if MsgBox('检测到已安装更高版本：拾光 ' + PrevVersion + #13#10 +
+              '继续安装将降级覆盖为 {#AppVersion}，是否继续？',
+              mbConfirmation, MB_YESNO) = IDNO then
+      Result := False;
+
+  { 读上次的模型组件选择，保证升级时不会把用户主动取消的模型又装回来 }
+  if RegQueryDWordValue(HKCU, 'Software\Shiguang\Setup', 'Models', V) then
+    PrevModels := V;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+#if IncludeModels
+  if CurPageID = wpSelectComponents then
+  begin
+    if WizardIsComponentSelected('models') then
+      ModelsSelected := 1
+    else
+      ModelsSelected := 0;
+  end;
+#endif
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+#if IncludeModels
+  { 仅在组件页首次显示时还原上次选择，之后不再干预用户的勾选 }
+  if (CurPageID = wpSelectComponents) and (not ModelsRestored) then
+  begin
+    ModelsRestored := True;
+    if PrevModels = 0 then
+      WizardSelectComponents('!models');
+  end;
+#endif
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+#if IncludeModels
+    RegWriteDWordValue(HKCU, 'Software\Shiguang\Setup', 'Models', ModelsSelected);
+#else
+    RegWriteDWordValue(HKCU, 'Software\Shiguang\Setup', 'Models', 0);
+#endif
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  LogDir: String;
+begin
+  if CurUninstallStep <> usPostUninstall then
+    Exit;
+  if UninstallSilent then
+    Exit;
+  LogDir := ExpandConstant('{userprofile}\拾光日志');
+  if DirExists(LogDir) then
+    if MsgBox('是否同时删除运行日志目录？' + #13#10 + LogDir,
+              mbConfirmation, MB_YESNO) = IDYES then
+      DelTree(LogDir, True, True, True);
+end;
