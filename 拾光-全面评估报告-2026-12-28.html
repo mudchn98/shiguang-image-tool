@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>拾光 Shiguang · 全面评估报告（2026-12-28）</title>
+<style>
+  :root{
+    --ink:#16161d; --ink-2:#43434f; --ink-3:#6c6c7a;
+    --line:#e6e6ee; --bg:#f7f7fb; --card:#ffffff;
+    --accent:#5b5bff; --accent-2:#eef0ff;
+    --p0:#d92d20; --p0-bg:#fef3f2;
+    --p1:#c2560a; --p1-bg:#fff6ed;
+    --p2:#175cd3; --p2-bg:#eff8ff;
+    --p3:#475467; --p3-bg:#f2f4f7;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.7 "Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB","Source Han Sans SC",sans-serif;
+    padding:40px 20px 80px;
+  }
+  .wrap{max-width:1120px;margin:0 auto}
+  header.hero{
+    background:linear-gradient(135deg,#14142e 0%,#22224f 55%,#2c2c6a 100%);
+    color:#fff;border-radius:18px;padding:38px 40px;position:relative;overflow:hidden;
+    box-shadow:0 18px 40px -24px rgba(20,20,60,.55);
+  }
+  header.hero::after{
+    content:"";position:absolute;right:-90px;top:-120px;width:340px;height:340px;border-radius:50%;
+    background:radial-gradient(circle at 30% 30%,rgba(111,111,255,.55),rgba(39,210,191,.12) 60%,transparent 70%);
+  }
+  header.hero h1{margin:0 0 6px;font-size:30px;letter-spacing:.5px}
+  header.hero .sub{color:rgba(255,255,255,.72);font-size:14px}
+  .meta{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:20px;font-size:13px;color:rgba(255,255,255,.78)}
+  .meta b{color:#fff;font-weight:600}
+  .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;line-height:20px;font-weight:600}
+  .pill.p0{background:var(--p0-bg);color:var(--p0)}
+  .pill.p1{background:var(--p1-bg);color:var(--p1)}
+  .pill.p2{background:var(--p2-bg);color:var(--p2)}
+  .pill.p3{background:var(--p3-bg);color:var(--p3)}
+  h2{font-size:21px;margin:46px 0 14px;padding-left:12px;border-left:4px solid var(--accent);line-height:1.35}
+  h3{font-size:16px;margin:0}
+  p{margin:10px 0;color:var(--ink-2)}
+  .lead{font-size:15px;color:var(--ink-2)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+  .card h4{margin:0 0 6px;font-size:14px;color:var(--ink)}
+  .card p{margin:0;font-size:13px;color:var(--ink-3)}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:18px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .kpi .n{font-size:24px;font-weight:700;color:var(--accent);line-height:1.2}
+  .kpi .l{font-size:12px;color:var(--ink-3);margin-top:2px}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13.5px}
+  th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:#f2f3fb;font-weight:600;color:var(--ink);white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  code{
+    font-family:"Cascadia Code",Consolas,"SFMono-Regular",monospace;font-size:12.5px;
+    background:#f2f3f8;border:1px solid #e3e4ec;border-radius:4px;padding:1px 5px;color:#3b3b57;
+  }
+  nav.toc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin-top:20px;font-size:13.5px}
+  nav.toc a{color:var(--ink-2);text-decoration:none;margin-right:18px;white-space:nowrap;display:inline-block;padding:2px 0}
+  nav.toc a:hover{color:var(--accent)}
+  .item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:14px 0}
+  .item-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+  .item-head .id{font:600 12px/1 "Cascadia Code",Consolas,monospace;color:#fff;background:#2b2b4a;border-radius:6px;padding:5px 8px}
+  .item.p0{border-left:4px solid var(--p0)}
+  .item.p1{border-left:4px solid var(--p1)}
+  .item.p2{border-left:4px solid var(--p2)}
+  .item.p3{border-left:4px solid var(--p3)}
+  .item.p0 .item-head .id{background:var(--p0)}
+  .item.p1 .item-head .id{background:var(--p1)}
+  .item.p2 .item-head .id{background:var(--p2)}
+  .item.p3 .item-head .id{background:var(--p3)}
+  .tag{font-size:11.5px;color:var(--ink-3);background:#f2f3f8;border-radius:999px;padding:2px 9px}
+  .tag.scope{margin-left:auto}
+  .row{margin:10px 0 0;font-size:13.8px;color:var(--ink-2)}
+  .row>b{display:inline-block;min-width:44px;color:var(--ink);font-weight:600;margin-right:6px}
+  .row.fix{background:#f8f9ff;border:1px dashed #d9ddf7;border-radius:10px;padding:10px 12px}
+  .row.fix>b{color:var(--accent)}
+  .row.accept{color:var(--ink-3);font-size:13px}
+  .row ol{margin:4px 0 0 18px;padding:0}
+  .row li{margin:3px 0}
+  .note{background:#fffbea;border:1px solid #f3e3a8;border-radius:12px;padding:14px 18px;font-size:13.5px;color:#6b5200;margin:16px 0}
+  .note b{color:#4d3a00}
+  ul.tight{margin:8px 0 0 20px;padding:0}
+  ul.tight li{margin:5px 0;color:var(--ink-2);font-size:13.8px}
+  footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);color:var(--ink-3);font-size:12.5px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .score td:first-child{width:34%}
+  .bar{height:7px;background:#ececf4;border-radius:4px;overflow:hidden;margin-top:6px}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,#6f6fff,#27d2bf);border-radius:4px}
+  @media (max-width:720px){
+    body{padding:20px 12px 60px}
+    header.hero{padding:26px 22px}
+    header.hero h1{font-size:23px}
+    .item{padding:14px 15px}
+    th,td{padding:8px 9px}
+  }
+  @media print{
+    body{background:#fff;padding:0}
+    .item,table,.card,.kpi{break-inside:avoid}
+    header.hero{box-shadow:none}
+    nav.toc{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>拾光 Shiguang · 全面评估报告</h1>
+  <div class="sub">以 main_qt.py 为主，覆盖界面与视觉一致性、交互与功能完整性、性能与稳定性、异常与边界、代码质量、数据安全、打包发布与版本、Windows 兼容性</div>
+  <div class="meta">
+    <span>评估对象：<b>main_qt.py</b>（3 473 行，commit <b>9769aba</b>，分支 <b>trae/agent-efc9d4cafa8947ca</b>）</span>
+    <span>版本：<b>5.2</b></span>
+    <span>日期：<b>2026-12-28</b></span>
+    <span>方式：<b>全量静态通读 + 量化统计</b>（本轮未修改任何代码）</span>
+  </div>
+</header>
+
+<nav class="toc">
+  <a href="#summary">一、总体判断</a>
+  <a href="#scores">二、维度评分</a>
+  <a href="#metrics">三、量化基线</a>
+  <a href="#p0">四、P0 问题</a>
+  <a href="#p1">五、P1 问题</a>
+  <a href="#p2">六、P2 问题</a>
+  <a href="#p3">七、P3 问题</a>
+  <a href="#tokens">八、视觉规范基线</a>
+  <a href="#plan">九、实施路线</a>
+  <a href="#regress">十、回归清单</a>
+  <a href="#open">十一、待确认项</a>
+</nav>
+
+<h2 id="summary">一、总体判断</h2>
+<p class="lead">
+“粗糙、不统一、不美观”不是单点缺陷，而是<strong>缺少设计系统 + 组件状态不全 + 弹窗体系脱管 + 多项功能半成品</strong>叠加的结果。
+代码本身可以跑起来，但用户接触到的每一层都在用不同标准说话：颜色 4 个紫、透明度 25 档、圆角 10 档、字号 3 档且与 9pt 全局字体混用；
+勾选框没有对勾，下拉框没有箭头，数量最多的弹窗走系统原生白光；面积最大的编辑画布反而是固定浅灰底。
+</p>
+
+<div class="grid">
+  <div class="card">
+    <h4>1 · 视觉是“逐处硬编码”而非系统</h4>
+    <p>QSS 内 17 种 hex、QSS 外 38 种 hex；同一紫色有 #6F6FFF / #8B8BFF / #5B5BFF / #4B4BE3 四个值；文字 alpha 25 档；圆角 2–12 共 10 档。已写好的 THEME_COLORS / tc() 无人调用。</p>
+  </div>
+  <div class="card">
+    <h4>2 · 组件只有半套状态</h4>
+    <p>有 hover，没有 :focus、:disabled；勾选框/单选框无对勾与圆点图形；QComboBox 去掉了下拉箭头；QSpinBox 步进按钮宽高为 0。控件“看不出能点、看不出已选、看不出不能用”。</p>
+  </div>
+  <div class="card">
+    <h4>3 · 弹窗体系完全脱管</h4>
+    <p>34 处 QMessageBox、12 处 QFileDialog、4 处 QColorDialog，QSS 里没有任何 QDialog / QDialogButtonBox / 默认 QPushButton 规则。深色玻璃界面里弹出白光原生对话框，是最刺眼的“不统一”。</p>
+  </div>
+  <div class="card">
+    <h4>4 · 玻璃拟态只做了半透明色块</h4>
+    <p>GlassPanel 带 blur 参数却从未使用，QGraphicsBlurEffect 导入未用；光晕半径写死 380/320/500/250px，窗口放大后玻璃感消失；浅色主题 alpha 仅 15–28，接近纯灰。</p>
+  </div>
+  <div class="card">
+    <h4>5 · 图标是字符拼贴</h4>
+    <p>导航、文件夹、工具、窗口按钮全用 ◉ ▤ ◈ ✎ ≡ ⬆ 📁 ✂ ☾ ☀ ✕。字重、基线、宽度随字体变化，emoji 还是彩色，与线性玻璃风格冲突。</p>
+  </div>
+  <div class="card">
+    <h4>6 · 功能半成品拉低可信度</h4>
+    <p>缩略图墙只设了 iconSize 没有 setIcon；PNG“压缩”不生效；“5 张 L 形”两张图被画到画布外；批处理“覆盖”开关从未接线；旋转“实时”未实现且会丢掉全部已编辑内容。</p>
+  </div>
+  <div class="card">
+    <h4>7 · 布局靠固定最小尺寸硬撑</h4>
+    <p>预览 600×400、拼图 500×400、编辑面板 292–380、压缩右栏 2×360，窄窗口直接横向溢出；无边框窗口没有边缘缩放，用户甚至无法把窗口调大。</p>
+  </div>
+  <div class="card">
+    <h4>8 · 长任务全在主线程</h4>
+    <p>批量、压缩、AI 推理都跑 UI 线程；批处理循环没有 processEvents，进度条不动、窗口“未响应”、无法取消；压缩页用 processEvents 轮询，还能被重复点击并发触发。</p>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="n">10</div><div class="l">P0 · 阻断可用性 / 数据安全</div></div>
+  <div class="kpi"><div class="n">20</div><div class="l">P1 · 显著体验与一致性</div></div>
+  <div class="kpi"><div class="n">16</div><div class="l">P2 · 工程与完善度</div></div>
+  <div class="kpi"><div class="n">8</div><div class="l">P3 · 打磨与长期</div></div>
+  <div class="kpi"><div class="n">54</div><div class="l">问题条目（均配措施）</div></div>
+</div>
+
+<div class="note">
+  <b>关于“本轮只评估、不改代码”</b>：本报告未修改 <code>main_qt.py</code> 及任何源码。报告以 HTML 形式交付，位于工作区根目录，未纳入版本控制。
+  当前沙箱缺少 <code>PySide6 / Pillow / onnxruntime</code>，因此未做运行截图与实机交互，结论全部来自源码通读与量化统计；涉及“观感”的判断建议在 Windows 实机按第十节清单复验。
+</div>
+
+<h2 id="scores">二、维度评分（主观，10 分制）</h2>
+<table class="score">
+  <thead><tr><th>维度</th><th>评分</th><th>判断依据</th></tr></thead>
+  <tbody>
+    <tr><td>视觉一致性</td><td class="num">4.0<div class="bar"><i style="width:40%"></i></div></td><td>4 个紫、25 档 alpha、10 档圆角、3 档字号；4 页边距 16/14 而批量页 20/20；弹窗白光。</td></tr>
+    <tr><td>交互完整性</td><td class="num">5.0<div class="bar"><i style="width:50%"></i></div></td><td>核心路径可用，但无快捷键、无拖放、无焦点态、无缩放/平移、无面包屑、无设置持久化。</td></tr>
+    <tr><td>功能完整性</td><td class="num">6.0<div class="bar"><i style="width:60%"></i></div></td><td>五页齐备、AI 链路真实可用；但缩略图墙、PNG 压缩、L 形拼图、覆盖开关、水印撤销等为半成品。</td></tr>
+    <tr><td>性能与稳定性</td><td class="num">4.0<div class="bar"><i style="width:40%"></i></div></td><td>全分辨率重绘 + 30 张全图撤销栈 + 主线程长任务 + 每帧 24 层光晕重绘。</td></tr>
+    <tr><td>异常与边界</td><td class="num">3.0<div class="bar"><i style="width:30%"></i></div></td><td>3 处裸 except；保存/导出关键路径无 try；无磁盘空间、超大图、同名冲突、只读目录处理。</td></tr>
+    <tr><td>代码可维护性</td><td class="num">4.0<div class="bar"><i style="width:40%"></i></div></td><td>单文件 3 473 行、约 200 行死代码、RGBA→白底逻辑 4 份、硬编码页面索引互调、无测试与 lint。</td></tr>
+    <tr><td>文件与数据安全</td><td class="num">3.0<div class="bar"><i style="width:30%"></i></div></td><td>永久删除、可静默覆盖原图、非原子写、覆盖后无备份，是当前最需要优先处理的风险。</td></tr>
+    <tr><td>打包发布与版本</td><td class="num">3.0<div class="bar"><i style="width:30%"></i></div></td><td>仓库仅 7 个文件，无 .spec / 构建脚本 / 版本资源 / 安装包 / 文件关联；版本号 4 处手改。</td></tr>
+    <tr><td>Windows 兼容性</td><td class="num">6.0<div class="bar"><i style="width:60%"></i></div></td><td>目标平台明确、ico 六档齐备；但字体写死、长路径、跨盘 rename、AppUserModelID、DPI 未处理。</td></tr>
+  </tbody>
+</table>
+
+<h2 id="metrics">三、量化基线</h2>
+<table>
+  <thead><tr><th>指标</th><th>实测</th><th>说明 / 影响</th></tr></thead>
+  <tbody>
+    <tr><td>源码规模</td><td class="num">3 473 行 / 11 个类</td><td>单文件承载组件、5 个页面、主窗口、入口与图像算法。</td></tr>
+    <tr><td>QSS 规模</td><td class="num">约 602 行（深 301 + 浅 301）</td><td>两份几乎逐条复制，仅换色值；已出现细微漂移。</td></tr>
+    <tr><td>QSS 内 hex 颜色</td><td class="num">17 种 / 出现 74 次</td><td>主色 #6F6FFF 出现 18 次；#8B8BFF、#5B5BFF、#4B4BE3 并存。</td></tr>
+    <tr><td>QSS 外 hex 颜色</td><td class="num">38 种</td><td>调色板、光晕、证件照底色、内联 setStyleSheet 各自为政。</td></tr>
+    <tr><td>rgba 透明度档位</td><td class="num">25 档（0.03–0.70）</td><td>同层级文字出现 0.85 / 0.88 / 0.9 三种“主文字”。</td></tr>
+    <tr><td>border-radius 档位</td><td class="num">10 档（2/3/4/6/7/8/9/10/12）</td><td>无 4 倍数规范，视觉节奏散。</td></tr>
+    <tr><td>QSS 字号</td><td class="num">12 / 13 / 14 px</td><td>与入口处 <code>QFont(..., 9)</code>（9pt≈12px）混用，实际层级只有 3 级且相邻级差 1px。</td></tr>
+    <tr><td>setObjectName / setStyleSheet</td><td class="num">79 处 / 11 处</td><td>内联样式散落在颜色按钮、证件照色块等处，主题切换需手工补刷。</td></tr>
+    <tr><td>QMessageBox / QFileDialog</td><td class="num">34 处 / 12 处</td><td>全部走系统原生或 Fusion 默认样式，无统一对话框规范。</td></tr>
+    <tr><td>异常处理</td><td class="num">裸 except 3 处 / except Exception 17 处</td><td>关键保存、导出路径反而没有保护。</td></tr>
+    <tr><td>import 行 / 重复</td><td class="num">27 行</td><td>Qt/QSize/QPoint/QRect、QFrame、math 各重复一次；函数内重复导入 QColorDialog 4 次。</td></tr>
+    <tr><td>中文字符串</td><td class="num">约 346 条</td><td>术语不统一：“质量/画质”“标准蓝/蓝色”“单个预览”实际是首个文件。</td></tr>
+    <tr><td>图标资源</td><td class="num">icon.ico 含 6 档（16–256）</td><td>仅用于窗口图标；界面零图标，全靠 Unicode 字符。</td></tr>
+    <tr><td>Git 跟踪文件</td><td class="num">7 个</td><td>无 .spec、无构建脚本、无 tests、无 CI 配置。</td></tr>
+  </tbody>
+</table>
+
+<h2 id="p0">四、P0 问题（阻断可用性 / 数据安全，先修）</h2>
+
+<article class="item p0" id="p0-1">
+  <div class="item-head"><span class="id">P0-1</span><h3>无边框窗口不可缩放，且没有最小尺寸</h3><span class="tag">界面 / 交互</span><span class="tag scope">main_qt.py:3191-3338</span></div>
+  <div class="row"><b>问题</b>设置 FramelessWindowHint 后未实现边缘命中测试，用户无法拖四边/四角改尺寸，只能最大化；未设置最小尺寸，窗口可被压到布局互相挤压；无双击标题栏最大化、无 Aero Snap；每次 resize 重建 QRegion 掩码（3303-3313），既丢系统阴影，又让四角在最大化时露出缺口。</div>
+  <div class="row fix"><b>措施</b>
+    <ol>
+      <li>在 <code>MainWindow.nativeEvent</code> 处理 <code>WM_NCHITTEST</code>，对 8px 边缘返回 HTLEFT/HTRIGHT/HTTOP/HTBOTTOM/四角，恢复缩放与 Snap。</li>
+      <li><code>setMinimumSize(1024, 700)</code>，并让五页在 1024 宽下不横向溢出（见 P1-14/P1-6）。</li>
+      <li>补 <code>mouseDoubleClickEvent</code>：标题栏区域双击切换最大化/还原；最大化时不套 mask，普通态用 paintEvent 圆角 + DWM 阴影（Win11 可用 <code>DwmSetWindowAttribute(DWMWA_WINDOW_CORNER_PREFERENCE)</code>）。</li>
+    </ol>
+  </div>
+  <div class="row accept"><b>验收</b>1024×700 下五页无横向溢出；四边四角可缩放；最大化无圆角缺口；双击标题栏可切换。</div>
+</article>
+
+<article class="item p0" id="p0-2">
+  <div class="item-head"><span class="id">P0-2</span><h3>旋转会丢弃此前全部编辑，“实时旋转”并未实现</h3><span class="tag">功能 / 数据</span><span class="tag scope">main_qt.py:2560-2566、2259-2264</span></div>
+  <div class="row"><b>问题</b><code>_on_slider_release</code> 直接用 <code>self.original.copy().rotate(...)</code> 重建底图：之前做过的裁剪、标注、调整、AI 换底全部丢失，且无法通过撤销找回（<code>_push_undo</code> 存的是已覆盖后的结果）。滑块拖动过程中画面不动，与“拖动滑块实时旋转”文案不符；快速旋转不改角度框；连续 90° 旋转因 expand 累积透明边。</div>
+  <div class="row fix"><b>措施</b>
+    <ol>
+      <li>旋转改为“以当前 <code>base</code> 为源”的增量操作，或引入“原图 + 操作参数”模型，渲染时统一合成。</li>
+      <li>拖动时用 1/2 降采样副本实时预览，松手后再对全分辨率执行一次；文案与行为保持一致。</li>
+      <li>90° 旋转用 <code>transpose(ROTATE_90/270)</code>，90 的倍数不走 BICUBIC+expand，避免透明边与误差；快速旋转同步 <code>angle_spin</code>。</li>
+    </ol>
+  </div>
+  <div class="row accept"><b>验收</b>标注后再旋转，标注仍在；连续四次 90° 回到原图且无透明边；一次撤销只回退一次旋转。</div>
+</article>
+
+<article class="item p0" id="p0-3">
+  <div class="item-head"><span class="id">P0-3</span><h3>破坏性文件操作缺少任何保护</h3><span class="tag">数据安全</span><span class="tag scope">main_qt.py:1301-1312、1935-1971、3096-3155、2967</span></div>
+  <div class="row"><b>问题</b>
+    删除用 <code>os.remove</code> 永久删除，无回收站、无撤销；压缩默认输出到源目录，可直接覆盖原图；“压缩后删除原图”与“后缀留空”同时成立时会先把原文件覆盖再跳过删除；“覆盖已存在的文件”复选框（2967）从未被读取；输出目录等于源目录没有任何提示；批处理同名文件直接覆盖。</div>
+  <div class="row fix"><b>措施</b>
+    <ol>
+      <li>删除走回收站（<code>SHFileOperationW</code> 或 send2trash），并把删除纳入撤销栈（记录原路径与回收站句柄）。</li>
+      <li>写盘前统一“冲突预检”：输出==输入、同名已存在、目标只读、剩余空间不足，汇总成一次确认（列出前 5 条 + 总数）。</li>
+      <li>真正接线 <code>overwrite_chk</code>：未勾选时自动加 <code>_1</code> 序号或跳过并计入日志，勾选才覆盖。</li>
+      <li>后缀为空时禁用“删除原图”；输出目录等于源目录时二次确认。</li>
+    </ol>
+  </div>
+  <div class="row accept"><b>验收</b>删除的文件能在回收站找回；覆盖前必有一次确认；后缀为空时“删除原图”不可勾选；覆盖开关行为可验证。</div>
+</article>
+
+<article class="item p0" id="p0-4">
+  <div class="item-head"><span class="id">P0-4</span><h3>保存/导出缺少异常保护，且 .jpeg 判断错误</h3><span class="tag">稳定性 / 数据</span><span class="tag scope">main_qt.py:2857-2873、1668-1676</span></div>
+  <div class="row"><b>问题</b><code>path.lower().endswith(".jpg")</code> 漏掉 <code>.jpeg</code>，RGBA 图直接 <code>img.save(path)</code> 会抛 <code>cannot write mode RGBA as JPEG</code>，且整段没有 try/except；拼图导出（1668-1676）同样无保护，还把 <code>quality</code> 传给 PNG；保存失败/磁盘满/只读目录时用户看不到任何提示；无扩展名保存也不处理。</div>
+  <div class="row fix"><b>措施</b>
+    <ol>
+      <li>扩展名判断改为 <code>suffix in (".jpg", ".jpeg")</code>；无扩展名时按对话框过滤器补全。</li>
+      <li>抽 <code>save_image(img, path, quality)</code>：统一做 RGB 扁平化、<code>optimize</code>、PNG 不传 quality，并用 <code>try/except (OSError, ValueError)</code> 弹中文提示 + 日志。</li>
+      <li>采用原子写：先写 <code>path + ".tmp"</code>，成功后 <code>os.replace</code>，避免半文件。</li>
+      <li>批量/批处理也复用同一函数，消除 4 处重复的扁平化逻辑（见 P2-1）。</li>
+    </ol>
+  </div>
+  <div class="row accept"><b>验收</b>保存 .jpeg、无扩展名、只读目录、磁盘满均给出明确中文提示且不产生半文件。</div>
+</article>
+
+<article class="item p0" id="p0-5">
+  <div class="item-head"><span class="id">P0-5</span><h3>批量与压缩在主线程同步执行，界面假死且无法取消</h3><span class="tag">性能 / 稳定性</span><span class="tag scope">main_qt.py:3082-3181、1929-1984</span></div>
+  <div class="row"><b>问题</b>批处理整个循环没有一次 <code>processEvents</code>，进度条不重绘、窗口“未响应”、无取消按钮，用户只能杀进程；压缩页用 <code>processEvents</code>（1976）轮询，属重入式 hack：期间再点“开始压缩”会并发跑同一批文件，可能互相覆盖同一输出。</div>
+  <div class="row fix"><b>措施</b>
+    <ol>
+      <li>抽 <code>BatchWorker(QObject)</code> 移入 <code>QThread</code>，通过 <code>progress(int, str)</code> / <code>log(str)</code> / <code>finished(summary)</code> 信号回主线程。</li>
+      <li>运行期间禁用“开始”、参数区与列表，提供“取消”（<code>self._cancel=True</code>，每个文件前检查）。</li>
+      <li>压缩页同样改为 worker，删除所有 <code>processEvents</code>；完成后汇总成功/失败/体积并给“打开输出目录”。</li>
+      <li>失败项允许“仅重试失败项”。</li>
+    </ol>
+  </div>
+  <div class="row accept"><b>验收</b>500 张批处理期间窗口可拖动、进度实时、取消后 3 秒内停止且已完成的文件保留。</div>
+</article>
+
+<article class="item p0" id="p0-6">
+  <div class="item-head"><span class="id">P0-6</span><h3>AI 推理阻塞界面，模型缺失时只有一行路径</h3><span class="tag">性能 / 体验</span><span class="tag scope">main_qt.py:2600-2679、2712-2735</span></div>
+  <div class="row"><b>问题</b>onnxruntime 会话创建与 1024×1024 推理都在 UI 线程，首次点击数秒无响应（仅状态栏一行字），无进度、无取消；重复点击可并发触发；模型缺失只弹文件路径（3429-3440 的启动检查只写日志，界面无感知）；未设置 <code>intra_op_num_threads</code>，也未对异常分类（模型损坏 / 内存不足 / 输入尺寸不符都直接抛底层英文）。</div>
+  <div class="row fix"><b>措施</b>
+    <ol>
+      <li>会话懒加载放到后台并缓存；推理走 Worker 线程，主界面显示不确定进度遮罩 + “取消”。</li>
+      <li>模型缺失时弹“如何放置模型”引导（目录树、文件名、大小/SHA 校验、README 链接），而不是裸路径。</li>
+      <li>异常映射为可读分类；启动时把模型状态显示在“关于/编辑页”提示条（已就绪 / 未找到）。</li>
+      <li>设置 <code>intra_op_num_threads = max(2, cpu//2)</code>，并在推理前把超长边限制在合理范围。</li>
+    </ol>
+  </div>
+  <div class="row accept"><b>验收</b>点击 AI 后界面不卡、有忙碌态、可取消；删除 models 目录后出现可操作的引导而非路径字符串。</div>
+</article>
+
+<article class="item p0" id="p0-7">
+  <div class="item-head"><span class="id">P0-7</span><h3>拼图「5 张 · L 形」几何越界，缩略图与实际不符</h3><span class="tag">功能 / 视觉</span><span class="tag scope">main_qt.py:1622-1634、1456-1465、1613-1621</span></div>
+  <div class="row"><b>问题</b>L4 画布宽 <code>2W+S</code>，但第 2、4 张的 x 坐标为 <code>2W+2S</code>，完全落在画布之外 —— 选“5 张 · L 形”只显示 3 张；对应缩略图（1456-1465）画的是 1 大 + 3 小，与实际 1 大 + 4 小不一致；“3 张 · L 形”缩略图是大格跨两行，生成结果却是 2×2 缺角；此外“6 张 · 2×3”实际 cols=3/rows=2，与“6 张 · 3×2”命名相反。</div>
+  <div class="row fix"><b>措施</b>
+    <ol>
+      <li>建立唯一几何表 <code>cell_rects(layout) -&gt; [(x, y, w, h)]</code>（以单元格为单位），缩略图与生成共用同一份数据，画布尺寸由最大右/下边界推导。</li>
+      <li>L 形明确为“1 个 2×2 大格 + 2 个 1×2（或 4 个 1×1）”，按表布局，禁止各分支各自算坐标。</li>
+      <li>布局名改为“2 列 × 3 行”这类无歧义表述；需要的张数由几何表长度推导，删掉 L3/L4/hole5 的三处 <code>if</code>。</li>
+    </ol>
+  </div>
+  <div class="row accept"><b>验收</b>12 种布局逐一生成，图片张数 = 缩略图格数，无图块越界，名称与行列一致。</div>
+</article>
+
+<article class="item p0" id="p0-8">
+  <div class="item-head"><span class="id">P0-8</span><h3>大图内存与重绘开销失控</h3><span class="tag">性能</span><span class="tag scope">main_qt.py:2462-2465、2434-2460、2374-2377</span></div>
+  <div class="row"><b>问题</b>撤销栈最多 30 张全分辨率 RGBA：2400 万像素单张约 96MB，上限接近 3GB，且无内存上限；<code>_refresh</code> 每次都对全图 LANCZOS 缩放再 <code>tobytes</code> 拷贝；水印字号/透明度滑块每次变化、拖动每 16ms 都触发整条链路；拼图把原图、缩放副本、画布全部常驻；打开图片没有像素上限，PIL 解压炸弹仅告警。</div>
+  <div class="row fix"><b>措施</b>
+    <ol>
+      <li>撤销改为“操作 + 参数”或“仅保留 ≤3 个全图快照 + 中间态 1/2 降采样”；栈深度与总字节双阈值。</li>
+      <li>预览缓存“显示尺寸位图”，仅在 base 或显示尺寸真正变化时重算；拖动水印用 1/2 或 1/4 降采样图。</li>
+      <li>滑块改为 <code>valueChanged</code> 防抖（120ms）后再刷新，拖动过程只重绘选区框。</li>
+      <li>设置 <code>Image.MAX_IMAGE_PIXELS</code> 与单张像素门限（如 50MP），超限给出明确提示；拼图限制最大输出边长（如 12000px）。</li>
+    </ol>
+  </div>
+  <div class="row accept"><b>验收</b>2400 万像素图连续 20 步编辑内存低于 1.5GB；拖动水印无可感知卡顿；超大图有提示不崩溃。</div>
+</article>
+
+<article class="item p0" id="p0-9">
+  <div class="item-head"><span class="id">P0-9</span><h3>“缩略图墙”只有 iconSize，没有任何缩略图</h3><span class="tag">功能 / 视觉</span><span class="tag scope">main_qt.py:1055-1057、1102-1117；README:9</span></div>
+  <div class="row"><b>问题</b>浏览页设置了 <code>setIconSize(QSize(160,160))</code>，但全文件没有一次 <code>setIcon</code> 调用，列表只有文件名；README 明确宣传“缩略图墙”，用户打开目录看到的是纯文本列表 —— 这是“粗糙”的第一印象来源之一。同时列表用 QListWidget 逐项插入，无缓存、无渐进加载。</div>
+  <div class="row fix"><b>措施</b>
+    <ol>
+      <li>用 <code>QThreadPool</code> 生成 96/160 缩略图，解码走 <code>QImageReader.setScaledSize</code>（避免整图解码）。</li>
+      <li>按“路径 + mtime + 尺寸”落盘缓存到 <code>%LOCALAPPDATA%/拾光/thumbs</code>，重启命中。</li>
+      <li>进入目录先显示占位骨架，再按可见区域渐进填充；提供“列表 / 网格”视图切换（网格用 QListView + IconMode）。</li>
+      <li>缩略图生成失败显示类型占位图标，而不是空行。</li>
+    </ol>
+  </div>
+  <div class="row accept"><b>验收</b>200 张目录 2 秒内出现缩略图，滚动不卡顿，重启后命中缓存，README 描述与实际一致。</div>
+</article>
+
+<article class="item p0" id="p0-10">
+  <div class="item-head"><span class="id">P0-10</span><h3>版本标记写入 exe 目录，失败后每次启动都弹更新窗</h3><span class="tag">发布 / 体验</span><span class="tag scope">main_qt.py:3283-3301、6-10</span></div>
+  <div class="row"><b>问题</b><code>.shiguang_ver</code> 写在 exe 同目录；放在 Program Files、只读介质或受控目录时写入失败被 <code>except: pass</code> 吞掉，于是每次启动都判定“版本变化”并弹更新说明；读写都用裸 except；弹窗内容还是手写 HTML，与 WHATSNEW 各维护一份。</div>
+  <div class="row fix"><b>措施</b>
+    <ol>
+      <li>状态改存 <code>%LOCALAPPDATA%/拾光/state.json</code>（或 QSettings），写入失败时设置进程内标记，本次不再提示且不报错。</li>
+      <li>更新内容抽为结构化常量（列表 of {version, sections}），弹窗与 WHATSNEW 同源渲染。</li>
+      <li>读取失败/首次运行/降级安装分别定义行为，去掉裸 except。</li>
+    </ol>
+  </div>
+  <div class="row accept"><b>验收</b>只读目录下连续启动两次只弹一次；正常目录只弹一次；内容与 WHATSNEW 一致。</div>
+</article>
+
+<h2 id="p1">五、P1 问题（显著体验与一致性）</h2>
+
+<article class="item p1" id="p1-1">
+  <div class="item-head"><span class="id">P1-1</span><h3>编辑画布固定浅灰底，无棋盘格，三处预览底色各不相同</h3><span class="tag">视觉</span><span class="tag scope">main_qt.py:2456-2460、484-488、561-566、863-868</span></div>
+  <div class="row"><b>问题</b>画布把所有图合成到 <code>(240,240,240)</code> 的浅灰上，深色主题下这是全屏最亮、面积最大的区域，直接破坏玻璃质感；抠图/透明 PNG 看不出透明区；浏览页 #Preview 是半透明玻璃色，压缩预览是纯白，拼图导出是白底，三处“图片舞台”三套观感。</div>
+  <div class="row fix"><b>措施</b>由主题提供 <code>canvas.bg</code>（深 #14142B / 浅 #F7F7FA）；透明区域用 QPainter 画 8px 棋盘格，不依赖位图；把“居中 + 留白 + 棋盘格 + 细边框”抽成统一 ImageStage 组件，浏览/拼图/压缩预览复用。</div>
+  <div class="row accept"><b>验收</b>深色主题画布不再刺眼；抠图能看出透明与不透明边界；三处预览观感一致。</div>
+</article>
+
+<article class="item p1" id="p1-2">
+  <div class="item-head"><span class="id">P1-2</span><h3>弹窗体系与主界面完全两套风格</h3><span class="tag">视觉 / 一致性</span><span class="tag scope">34 处 QMessageBox、12 处 QFileDialog、1892-1927</span></div>
+  <div class="row"><b>问题</b>QSS 只给 QMessageBox 改了背景色，没有 QDialog、QDialogButtonBox、默认 QPushButton 的规则，于是深色界面里弹出白光 Windows 原生文件对话框、Fusion 灰按钮；QColorDialog 共 4 处，其中 3 处静态调用（1564-1566、2487、2687）未设父窗口与主题，可能弹在窗口后面；压缩预览对话框（1892-1927）带系统标题栏，与无边框主窗截然不同。</div>
+  <div class="row fix"><b>措施</b>建立统一对话框规范与基类（宽 480/640 两档、标题 15px、正文 13px、底部右对齐主次按钮、圆角 12、玻璃底）；QSS 补 <code>QPushButton</code>（默认=次按钮）、<code>QDialogButtonBox QPushButton</code>、<code>QDialog</code>、<code>QMessageBox</code>；文件对话框统一 <code>DontUseNativeDialog</code> 并着色（或明确保留原生但提供深浅两套图标）；QColorDialog 一律传 parent 并套自绘色板。</div>
+  <div class="row accept"><b>验收</b>深色主题下任一弹窗无白色区域；按钮与主界面同源；Esc/Enter 行为正确。</div>
+</article>
+
+<article class="item p1" id="p1-3">
+  <div class="item-head"><span class="id">P1-3</span><h3>控件状态缺一半：无对勾、无箭头、无步进、无焦点、无禁用</h3><span class="tag">视觉 / 可用性</span><span class="tag scope">main_qt.py:599-604、901-906、617-633、682-691、414</span></div>
+  <div class="row"><b>问题</b>勾选框/单选框选中只有纯色填充，没有对勾与圆点图形，二值状态难以扫视；QComboBox 定义了 drop-down 却未给 down-arrow，看不到下拉指示；QSpinBox 把上下按钮宽高设为 0，没有步进入口；全局 <code>outline:none</code> 且无 <code>:focus</code>，键盘焦点完全不可见；没有任何 <code>:disabled</code> 规则，长任务中按钮看起来仍可点。</div>
+  <div class="row fix"><b>措施</b>用内嵌 SVG data URI 提供 check / dash / radio-dot / chevron 四种图形（深浅各一套）；补 <code>:focus</code>（2px accent 外发光）与 <code>:disabled</code>（40% 不透明度 + 禁用光标）；QSpinBox 恢复步进按钮，或改成“滑块 + 可输入数值”的组合控件（与编辑页风格一致）。</div>
+  <div class="row accept"><b>验收</b>Tab 键能看出焦点；勾选状态一眼可辨；下拉与步进有明确指示；禁用态与可用态区分明显。</div>
+</article>
+
+<article class="item p1" id="p1-4">
+  <div class="item-head"><span class="id">P1-4</span><h3>全应用没有图标资源，界面靠 Unicode / emoji 拼贴</h3><span class="tag">视觉</span><span class="tag scope">main_qt.py:1049、1102-1117、3252-3264、3214-3223</span></div>
+  <div class="row"><b>问题</b>导航用 ◉ ▤ ◈ ✎ ≡，文件夹用 📁 ⬆，工具用 ✂，窗口按钮用 — □ ✕，主题用 ☾ ☀。字重、基线、宽度随系统字体变化，emoji 还是彩色，和线性玻璃风格冲突；高 DPI 下字符边缘发虚；不同 Windows 版本显示不一致。</div>
+  <div class="row fix"><b>措施</b>建立 16/20px 单色 SVG 图标集（1.5px 描边，<code>currentColor</code>，QIcon 按主题上色）；窗口按钮改 SVG 最小化/最大化/还原/关闭；列表项给文件夹与图片类型图标；icon.ico 继续作为窗口/任务栏图标。图标与文字基线用固定 8px 间距对齐。</div>
+  <div class="row accept"><b>验收</b>两主题下图标粗细一致、基线对齐；125%/150% 缩放不模糊；界面不再出现彩色 emoji。</div>
+</article>
+
+<article class="item p1" id="p1-5">
+  <div class="item-head"><span class="id">P1-5</span><h3>缺少颜色/字号/圆角/间距 token，视觉必然漂移</h3><span class="tag">视觉 / 架构</span><span class="tag scope">main_qt.py:236-270、277-397、407-1009</span></div>
+  <div class="row"><b>问题</b>QSS 内 17 种 hex、QSS 外 38 种；主色四个值；alpha 25 档；圆角 10 档；字号 3 档且与 9pt 全局字体混用；<code>THEME_COLORS</code> 与 <code>tc()</code> 已写好却无任何调用，实验皮肤 SKINS/build_skin_override 仍留在文件里（约 120 行死代码）。这是“谁改谁不统一”的根因。</div>
+  <div class="row fix"><b>措施</b>定义 <code>TOKENS</code>（颜色 / 字号 / 圆角 / 间距 / 控件高度 / 动效时长），在 <code>build_qss(theme)</code> 内部用模板生成，调用方不变；正文只用 3 级文字色、3 档圆角（4/8/12）、4 档字号（12/13/15/18）；主色只留默认/悬停/按下 + 一种“选中文字色”；删除 THEME_COLORS/tc/SKINS 及其分支。</div>
+  <div class="row accept"><b>验收</b>全文件 hex 颜色少于 20 个且全部来自 token；同一语义只有一种取值；切换主题无硬编码残留。</div>
+</article>
+
+<article class="item p1" id="p1-6">
+  <div class="item-head"><span class="id">P1-6</span><h3>页面边距与分组内边距三种标准，批量页明显更挤</h3><span class="tag">视觉</span><span class="tag scope">main_qt.py:1038、1325、1703、2184 vs 2914；1711/1727/1757 vs 2922/2936/2949</span></div>
+  <div class="row"><b>问题</b>浏览/拼图/压缩/编辑四页页边距 16,14，批量页 20,20；压缩与编辑的分组内边距统一 16,20,16,16，批量页却用布局默认约 9px；编辑页折叠面板内容先设 8px，内部栅格又设 16px，实际 24px，与其他卡片不对齐。</div>
+  <div class="row fix"><b>措施</b>页面边距统一 20；分组内边距统一 16；栅格间距 8/12；把“页面容器 / 分组卡片 / 工具行”抽成三个固定布局函数（保留单文件结构，仅新增小函数）；删除折叠面板内层多余的 16px 外边距。</div>
+  <div class="row accept"><b>验收</b>五页并排截图，内容左边缘与首行基线对齐；分组卡片内边距肉眼一致。</div>
+</article>
+
+<article class="item p1" id="p1-7">
+  <div class="item-head"><span class="id">P1-7</span><h3>编辑页左栏 7 个分组全展开，最常用功能要滚动才能到</h3><span class="tag">交互 / 视觉</span><span class="tag scope">main_qt.py:2202-2204、2211-2384</span></div>
+  <div class="row"><b>问题</b>左栏宽度仅 292–380px，却塞入标注、裁剪、旋转、调整、效果、证件照、文字水印、图片水印 8 个分组且默认全部展开；中文标签在窄栏里被压缩；最常用的裁剪与调整需要滚动；折叠按钮只有 ▼/▶ 字符，无动画、无“当前值摘要”，用户不知道折叠里调过什么。</div>
+  <div class="row fix"><b>措施</b>默认只展开“裁剪 + 调整”，其余折叠；把“效果 / 证件照 / 水印”归入次级分段（分段控件或 QTabWidget），左栏保留“工具 + 属性”两段；左栏固定 320px 且可拖动 280–400；折叠标题右侧显示摘要（如“调整 · 亮度 120%”）；折叠/展开加 120ms 高度动画。</div>
+  <div class="row accept"><b>验收</b>1280×820 下首屏可见裁剪与调整的完整控件；80% 常用操作无需滚动；折叠状态可见摘要。</div>
+</article>
+
+<article class="item p1" id="p1-8">
+  <div class="item-head"><span class="id">P1-8</span><h3>拼图面板栅格错位，“点击添加”是假的，offsets 是死数据</h3><span class="tag">交互 / 视觉</span><span class="tag scope">main_qt.py:1359-1363、1381-1404、1321/1599</span></div>
+  <div class="row"><b>问题</b>标签写“图片列表（点击添加）”，但点击列表没有任何添加行为；“+ 添加”与“点击添加”语义重复；设置区第 0/1 行是 3 列（标签/滑块/数值），第 2 行却塞进 5 列（背景色/质量/滑块/数值），列宽不对齐；<code>self.offsets</code> 初始化、随图片增删维护，却没有任何 UI 写入，偏移功能等于没做；未选中时上移/下移/移除静默无响应。</div>
+  <div class="row fix"><b>措施</b>删除误导文案或真正实现“空白区点击添加”；设置区统一三列（标签 / 控件 / 数值）或用表单式两列；“背景色”改成带色块的按钮而不是显示 hex 文本；若暂不做单元偏移就删掉 offsets 及相关分支，要做则补“双击单元微调 + 拖动排序”；无选中时禁用按钮。</div>
+  <div class="row accept"><b>验收</b>面板栅格严格对齐；文案与实际行为一致；按钮禁用态正确；代码中无未使用状态。</div>
+</article>
+
+<article class="item p1" id="p1-9">
+  <div class="item-head"><span class="id">P1-9</span><h3>压缩页：估算公式错误、PNG 质量无效、“单个预览”预览错文件</h3><span class="tag">功能 / 交互</span><span class="tag scope">main_qt.py:1850-1857、1967、1864-1927</span></div>
+  <div class="row"><b>问题</b>“估计压缩后大小 = 总大小 × 质量%”没有物理意义（质量不是体积比例），属误导数据；PNG 输出仍向 <code>save</code> 传 <code>quality</code>，PIL 忽略，“JPEG 质量”对 PNG 无效但界面不说明；预览永远取 <code>files[0]</code>，不是当前选中项；没有输出格式选择、没有目标体积模式、没有逐文件前后对比。</div>
+  <div class="row fix"><b>措施</b>删除伪估算或改为“取前 3 张试压按比例外推”，并标注“估算”；输出格式单选（保持原格式 / 统一 JPEG / WebP）并联动质量控件可用性；预览改当前选中项，支持空格键前后对比；增加“目标体积 ≤ X KB”的二分质量模式；结果表列出每张前后体积与压缩率。</div>
+  <div class="row accept"><b>验收</b>PNG 处理结果与界面承诺一致；预览文件等于选中文件；估算误差小于 30%（或不再展示估算）。</div>
+</article>
+
+<article class="item p1" id="p1-10">
+  <div class="item-head"><span class="id">P1-10</span><h3>批处理：切任务丢参数、覆盖开关没接线、计数口径不一致</h3><span class="tag">功能 / 数据</span><span class="tag scope">main_qt.py:2984-2992、2967、3063-3073 vs 3091</span></div>
+  <div class="row"><b>问题</b>切换任务类型会销毁并重建参数控件，之前填的质量/尺寸/格式/底色全部丢失；“覆盖已存在的文件”从未被读取；源目录计数包含 gif/ico（3067），执行时排除 gif（3091），数字对不上；完成后没有“打开输出目录”，日志无时间戳、不可导出，最后又用一个 QMessageBox 重复一遍统计。</div>
+  <div class="row fix"><b>措施</b>四个参数面板一次性构建放进 QStackedWidget，保留各自状态；接线 overwrite（不覆盖时自动加序号）；统一 <code>SUPPORTED_EXTS</code> 常量供计数、执行、文件对话框共用；完成区加“打开输出目录 / 导出日志”；日志行带时间与状态色，失败汇总可折叠。</div>
+  <div class="row accept"><b>验收</b>来回切换任务参数不丢；计数与处理数一致；覆盖开关两种状态行为可验证。</div>
+</article>
+
+<article class="item p1" id="p1-11">
+  <div class="item-head"><span class="id">P1-11</span><h3>证件照：两页两套底色标准，批处理把人像拉变形</h3><span class="tag">功能 / 一致性</span><span class="tag scope">main_qt.py:2314、3159、3162-3171、2900-2905</span></div>
+  <div class="row"><b>问题</b>编辑页标准蓝 #438EDB、红底 #D9001B；批处理用 (0,128,255) 与 (255,0,0)，同一个“标准色”两套值；批处理先裁掉四周 15% 再 resize 到目标尺寸，非等比缩放导致人像变形；“自动裁剪为证件照比例”并未真正按比例；编辑页换底后没有尺寸与排版，PHOTO_SIZES 只在批处理里用；自定义色块文字恒为白色，选浅色底时看不清。</div>
+  <div class="row fix"><b>措施</b>抽 <code>ID_BG_PRESETS</code>（白 / 标准蓝 #438EDB / 红 #D9001B）供两页共用；批处理改“等比缩放 + 人像居中裁剪”，或直接复用 AI 蒙版合成；编辑页补“尺寸（1 寸/2 寸…）+ 6 寸相纸排版”；自定义色块文字按亮度自适应；统一 300dpi 输出参数。</div>
+  <div class="row accept"><b>验收</b>两页同色值；批处理输出不变形；浅色自定义底文字可读；编辑页可直接产出可打印尺寸。</div>
+</article>
+
+<article class="item p1" id="p1-12">
+  <div class="item-head"><span class="id">P1-12</span><h3>水印体系：字体静默降级、尺寸不合适、不可旋转、不可撤销</h3><span class="tag">功能</span><span class="tag scope">main_qt.py:2737-2770、2758-2759、2795-2817</span></div>
+  <div class="row"><b>问题</b>字体硬编码 <code>msyh.ttc</code>，找不到时 <code>except:</code> 静默降级为 10px 点阵字，水印几乎不可读；字号是绝对像素，4000px 大图上 48px 文字极小；水印不支持旋转、描边、阴影；滑块名为“透明度”，数值越大反而越不透明；水印增删改与拖动都不进撤销栈（<code>_push_undo</code> 只存 base）。</div>
+  <div class="row fix"><b>措施</b>用 <code>QFontDatabase</code> 枚举系统字体并给候选链（微软雅黑 / 思源黑体 / 系统默认），找不到时明确提示；字号按短边百分比换算并显示等效 px；补旋转与描边/阴影开关；滑块改名“不透明度”或反向映射；把 wm_items 纳入统一撤销（快照或命令）。</div>
+  <div class="row accept"><b>验收</b>缺字体环境下水印仍清晰；4000px 图默认字号视觉合适；水印增删改与移动均可撤销。</div>
+</article>
+
+<article class="item p1" id="p1-13">
+  <div class="item-head"><span class="id">P1-13</span><h3>撤销/重做不完整，调整会叠加</h3><span class="tag">交互</span><span class="tag scope">main_qt.py:2462-2484、2283-2294、2579-2588</span></div>
+  <div class="row"><b>问题</b>撤销/重做按钮永远可点，没有禁用态；撤销只回退 base，不回退水印，也不回退滑块值；应用调整后滑块仍停在 150%，再点一次“应用调整”变成 225%，无提示；重置不清空滑块与角度框，界面与画面不一致。</div>
+  <div class="row fix"><b>措施</b>用统一 UndoStack（QUndoStack 或自建）记录“图像快照 + 水印列表 + 控件值”，push 后刷新按钮 enabled；应用调整后滑块回 100% 并把该步记为一次操作；重置同步所有控件、角度、水印与画布状态；补 Ctrl+Z / Ctrl+Y。</div>
+  <div class="row accept"><b>验收</b>每步操作后按钮状态正确；连续两次应用调整不叠加；重置后界面与初始一致。</div>
+</article>
+
+<article class="item p1" id="p1-14">
+  <div class="item-head"><span class="id">P1-14</span><h3>浏览页预览不随窗口重排，缺缩放/全屏，GIF 与 EXIF 未处理</h3><span class="tag">功能 / 交互</span><span class="tag scope">main_qt.py:1154-1167、1062-1066、1011</span></div>
+  <div class="row"><b>问题</b>预览只在选中时按当时 label 尺寸缩放，窗口缩放后不再适配（无 resizeEvent）；没有缩放、平移、适应窗口、1:1、全屏、幻灯片；GIF 只显示首帧却被列为支持格式；未处理 EXIF 方向，手机竖拍照片横躺；损坏或不支持的文件解码失败后保留上一张图，信息栏与画面不一致；最小 600×400 让窄窗口溢出。</div>
+  <div class="row fix"><b>措施</b>抽 ImageStage：resizeEvent 重新适配；滚轮缩放（Ctrl 缩放 / 默认切图）、双击切换 1:1 与适应、空格全屏、方向键切图；<code>QImageReader.setAutoTransform(True)</code> 修 EXIF；GIF/WebP 用 QMovie；解码失败显示占位与原因；最小尺寸降到 320×240 并允许滚动。</div>
+  <div class="row accept"><b>验收</b>任意拉伸窗口图片始终适配不变形；竖拍照片方向正确；GIF 会动；损坏文件有明确提示。</div>
+</article>
+
+<article class="item p1" id="p1-15">
+  <div class="item-head"><span class="id">P1-15</span><h3>浏览导航缺路径、排序、筛选与最近目录</h3><span class="tag">交互</span><span class="tag scope">main_qt.py:1083-1125、1042-1051</span></div>
+  <div class="row"><b>问题</b>没有当前路径面包屑，路径只在状态栏一闪而过；用 <code>sorted()</code> 字典序，<code>10.jpg</code> 排在 <code>2.jpg</code> 前；无按名称/时间/大小排序，无搜索筛选，无最近目录与收藏；顶部六个按钮平铺，不随“是否选中/是否有图”禁用。</div>
+  <div class="row fix"><b>措施</b>顶部加面包屑（可点击回上层）+ 排序下拉 + 过滤框；目录在前、图片在后并支持自然排序（数字分段比较）；记忆最近 5 个目录；按钮按上下文启停；空目录给出引导而不是“没有图片”一句话。</div>
+  <div class="row accept"><b>验收</b>能一眼看到并跳转当前路径；排序结果符合预期；空目录/未选中时按钮正确禁用。</div>
+</article>
+
+<article class="item p1" id="p1-16">
+  <div class="item-head"><span class="id">P1-16</span><h3>没有快捷键、焦点、拖放与系统菜单</h3><span class="tag">可用性 / 无障碍</span><span class="tag scope">全文无 QShortcut；QAction 未设快捷键；无 setAcceptDrops</span></div>
+  <div class="row"><b>问题</b>Ctrl+O/S/Z/Y、Delete、方向键、Esc 全部缺失；不支持把文件拖进窗口；标题栏右键没有系统菜单；无边框窗口连 Alt+Space 都用不了；12px + 0.35 alpha 的提示文字对比度不足，键盘用户无法看到焦点位置。</div>
+  <div class="row fix"><b>措施</b>建 QAction 表（打开/保存/撤销/重做/删除/缩放/切图/全屏）挂到窗口并在 tooltip 显示快捷键；<code>setAcceptDrops(True)</code> + dragEnter/drop 按当前页分发；标题栏右键弹系统菜单（还原/移动/大小/关闭）；补 focus 样式；提示文字升到 13px、对比度提到 0.55（深）/ #6B6B6B（浅）。</div>
+  <div class="row accept"><b>验收</b>常用操作全程可键盘完成；拖 10 张图进窗口能进入拼图/批处理；焦点环可见；提示文字可读。</div>
+</article>
+
+<article class="item p1" id="p1-17">
+  <div class="item-head"><span class="id">P1-17</span><h3>没有任何设置持久化</h3><span class="tag">体验</span><span class="tag scope">main_qt.py:3184-3204、3360-3362</span></div>
+  <div class="row"><b>问题</b>主题每次启动回到深色；窗口大小/位置不记忆；上次打开目录、压缩/拼图参数、证件照底色、水印默认值都不保存；用户每开一次都要重设一遍。</div>
+  <div class="row fix"><b>措施</b>引入 QSettings（组织 Shiguang / 应用 拾光）保存 theme、geometry、last_dir 与各页参数；启动时恢复并做“是否在当前显示器范围内”校正；关于页显示设置文件路径与“恢复默认”。</div>
+  <div class="row accept"><b>验收</b>关闭重开保持主题与窗口位置；上次目录自动回填；参数沿用上次值。</div>
+</article>
+
+<article class="item p1" id="p1-18">
+  <div class="item-head"><span class="id">P1-18</span><h3>状态反馈体系混乱：重复、不清理、不区分成功失败</h3><span class="tag">交互 / 视觉</span><span class="tag scope">main_qt.py:3276-3277、1070-1071、3357-3358</span></div>
+  <div class="row"><b>问题</b>浏览页 info_label 与状态栏重复显示同一信息；<code>statusBar().showMessage("就绪")</code> 之后又 <code>setStatusBar(self.status)</code> 替换掉了那个状态栏，初始“就绪”实际不显示；状态消息不自动清除，长消息被截断且无 tooltip；成功与失败都只是同一行灰字，没有颜色/图标；大量结果用阻塞式 QMessageBox。</div>
+  <div class="row fix"><b>措施</b>统一为“状态栏（瞬时，3–5 秒淡出，带成功/失败图标与颜色）+ 页面内结果卡（长任务）”；删除重复的 info_label；长文本省略 + tooltip；成功用非模态 toast，只有破坏性操作才用模态确认；状态栏左侧固定“当前文件/进度”，右侧放提示。</div>
+  <div class="row accept"><b>验收</b>启动后状态栏有内容；成功/失败可一眼区分；连续操作不会堆叠旧文案。</div>
+</article>
+
+<article class="item p1" id="p1-19">
+  <div class="item-head"><span class="id">P1-19</span><h3>格式支持矩阵 6 套口径，同一文件五页可用性不同</h3><span class="tag">一致性 / 功能</span><span class="tag scope">main_qt.py:1011、1140、1502、1802、2401、3091、3141</span></div>
+  <div class="row"><b>问题</b>IMG_EXTS 9 种（含 tif/ico）、浏览打开对话框 6 种、编辑页 5 种、拼图 6 种、批处理执行 5 种（不含 gif/ico）、格式转换 4 种；<code>.tif</code> 在批处理里不识别（只写 <code>.tiff</code>）；<code>.ico</code> 只能看不能编辑；用户会遇到“为什么这里能打开那里不行”。</div>
+  <div class="row fix"><b>措施</b>定义 <code>SUPPORTED_READ</code> / <code>SUPPORTED_WRITE</code>，用 <code>QImageReader.supportedImageFormats()</code> 求交集生成过滤器；五页共用同一个“打开图片”对话框构造器；对只读格式（ico/tif）在编辑/拼图中提示“转换为 PNG 后可编辑”。</div>
+  <div class="row accept"><b>验收</b>全应用只有一套过滤器来源；同一文件在各页可用性一致或有明确说明。</div>
+</article>
+
+<article class="item p1" id="p1-20">
+  <div class="item-head"><span class="id">P1-20</span><h3>菜单/弹层圆角在 Windows 上露出直角底</h3><span class="tag">视觉</span><span class="tag scope">main_qt.py:581-587、883-889、617-633</span></div>
+  <div class="row"><b>问题</b>QMenu 设了 12px 圆角但窗口背景不透明，Windows 上四个角会露出直角底色（深色主题尤其明显）；QComboBox 下拉列表同理；未定义 <code>QMenu::separator</code>，分组分隔几乎不可见；弹层无阴影，与背景粘连。</div>
+  <div class="row fix"><b>措施</b>QMenu 设 <code>WA_TranslucentBackground</code> 并自绘圆角背景（或用 QGraphicsDropShadowEffect），补 <code>::separator</code>（1px、上下 8px）与图标间距；QComboBox 弹层同样处理；菜单宽度按最长项 + padding 计算。</div>
+  <div class="row accept"><b>验收</b>菜单四角无直角残留；分组分隔清晰；弹层有轻微投影。</div>
+</article>
+
+<h2 id="p2">六、P2 问题（工程与完善度）</h2>
+
+<article class="item p2" id="p2-1">
+  <div class="item-head"><span class="id">P2-1</span><h3>约 200 行死代码与 4 份重复实现</h3><span class="tag">代码质量</span><span class="tag scope">main_qt.py:165-195、236-270、277-397、2000/2438、39、2967</span></div>
+  <div class="row"><b>问题</b>GlassPanel（blur 参数无实现）、THEME_COLORS / tc()、SKINS / build_skin_override / set_flat / _flat_color、preview_rotated 分支、overwrite_chk、QGraphicsBlurEffect 导入、json 导入、<code>setStyleSheet("")</code>、空 <code>_on_press/_on_move</code>、空 <code>MainWindow.paintEvent</code> 全部未使用；RGBA→白底 RGB 逻辑在压缩预览、压缩执行、批处理压缩、批处理转换 4 处各写一遍且 <code>LA</code> 处理不一致（3121/3146 漏 <code>LA</code>）；<code>_fmt</code> 与底色映射也各写两遍。</div>
+  <div class="row fix"><b>措施</b>一次性删除上述残留（提交信息注明“清理 5.1 实验皮肤残留”）；合并重复 import；抽 <code>flatten_rgb(img, bg="#FFFFFF")</code> 与 <code>fmt_size()</code> 单一实现；用 ruff 的 F401/F841 规则防回归。</div>
+  <div class="row accept"><b>验收</b>行数下降 ≥4%；ruff 无未使用导入/变量；扁平化逻辑只有一处实现且覆盖 LA/P/RGBA。</div>
+</article>
+
+<article class="item p2" id="p2-2">
+  <div class="item-head"><span class="id">P2-2</span><h3>深/浅两套 QSS 各 300 行逐条复制</h3><span class="tag">代码质量</span><span class="tag scope">main_qt.py:407-707 / 709-1009</span></div>
+  <div class="row"><b>问题</b>两份样式几乎完全相同，只改颜色，任何结构调整要改两遍；已出现漂移（浅色 #TopBtn 边框 0.14 vs 深色 0.1，菜单底 0.92 vs 0.85），说明手工同步不可靠。</div>
+  <div class="row fix"><b>措施</b>保留 <code>build_qss(theme)</code> 入口不变，内部改为“单一模板 + TOKENS[theme] 插值”；分区注释与选择器结构保留，便于对照；可加一个生成脚本导出 qss 文件用于 diff 审阅。</div>
+  <div class="row accept"><b>验收</b>QSS 源码行数下降 50% 以上；两主题差异仅由 token 决定；渲染结果与改造前逐页一致。</div>
+</article>
+
+<article class="item p2" id="p2-3">
+  <div class="item-head"><span class="id">P2-3</span><h3>脆弱耦合：硬编码页面索引、覆写 layout()、lambda 引用未创建控件</h3><span class="tag">代码质量</span><span class="tag scope">main_qt.py:1248-1269、2214-2218、2151-2152、2823/2834</span></div>
+  <div class="row"><b>问题</b>页面互跳靠 <code>app.stack.widget(3)</code> 这类硬编码索引，调整顺序会静默跳错页；工具单选 lambda 在 <code>self.canvas</code> 创建之前定义，靠“启动时无人触发”侥幸成立；CollapsibleGroupBox 覆写 <code>layout()</code> 返回内容布局，而 <code>layout()</code> 是 Qt 内部会调用的虚函数，属高风险用法；<code>_wm_img_path</code> 用 <code>hasattr</code> 探测动态属性；两处删除语义（del_orig 与覆盖）分散在不同方法。</div>
+  <div class="row fix"><b>措施</b>MainWindow 暴露 <code>page(name)</code> / <code>goto(name, **payload)</code>，按类名或枚举取页；工具 toggled 用命名方法并在 canvas 创建后再 connect；折叠面板改 <code>content_layout</code> 属性，不覆写 <code>layout()</code>；<code>_wm_img_path = ""</code> 正式初始化；删除行为统一到 <code>safe_remove()</code>。</div>
+  <div class="row accept"><b>验收</b>调整页面顺序后所有跳转仍正确；IDE 无 unresolved attribute 告警；折叠面板行为与 QWidget 语义不冲突。</div>
+</article>
+
+<article class="item p2" id="p2-4">
+  <div class="item-head"><span class="id">P2-4</span><h3>异常处理口径不统一，关键路径反而没有保护</h3><span class="tag">稳定性</span><span class="tag scope">main_qt.py:2759、3290、3293、2664-2679</span></div>
+  <div class="row"><b>问题</b>3 处裸 <code>except:</code> 会吞掉 KeyboardInterrupt 与系统退出；17 处 <code>except Exception</code> 多数只弹 <code>str(e)</code>，中文界面里出现英文堆栈；错误标题有“错误/提示/拾光/抠图失败/图片水印/批处理结果”6 种口径；保存与导出这两条最关键的路径反而没有 try。</div>
+  <div class="row fix"><b>措施</b>统一 <code>error(msg, exc, hint="")</code>：中文结论 + 可能原因 + “查看日志”按钮 + 记录 traceback；文件 IO 按 OSError 细分（权限/空间/占用/路径过长）；禁止裸 except；错误标题统一为功能名（如“保存失败”）。</div>
+  <div class="row accept"><b>验收</b>任意失败路径都有可读中文与日志可查；代码中裸 except 数量为 0。</div>
+</article>
+
+<article class="item p2" id="p2-5">
+  <div class="item-head"><span class="id">P2-5</span><h3>输入校验与边界缺失</h3><span class="tag">稳定 / 安全</span><span class="tag scope">main_qt.py:1287-1299、1935-1941、2600-2626</span></div>
+  <div class="row"><b>问题</b>重命名不校验非法字符/保留名/扩展名/同名；输出目录等于源目录不拦截；超大图无像素上限；无磁盘空间预检；路径比较大小写敏感，Windows 下 <code>a.jpg</code>/<code>A.jpg</code> 可被当成两个；拼图可生成两万像素宽画布而无上限。</div>
+  <div class="row fix"><b>措施</b>增加 <code>validate_output(src, dst)</code>（同路径/同名/只读/剩余空间/路径长度超过 240 预警）；重命名用 QRegularExpressionValidator 并强制保留原扩展名；设置 <code>Image.MAX_IMAGE_PIXELS</code> 与拼图最大边长；路径比较统一 <code>os.path.normcase</code>；所有校验在开始执行前完成并汇总提示。</div>
+  <div class="row accept"><b>验收</b>非法输入在点击后立即给出明确原因，不产生部分输出。</div>
+</article>
+
+<article class="item p2" id="p2-6">
+  <div class="item-head"><span class="id">P2-6</span><h3>非原子写入，覆盖原文件无备份</h3><span class="tag">数据安全</span><span class="tag scope">main_qt.py:1962-1971、3115-3172、2857-2873</span></div>
+  <div class="row"><b>问题</b>直接写目标文件，写到一半崩溃或断电会留下损坏文件；覆盖原文件时没有任何备份；批处理逐文件覆盖，失败一次无法整体回滚，用户也说不清哪些文件被改过。</div>
+  <div class="row fix"><b>措施</b>统一 <code>save_atomic(img, path, **kw)</code>：同目录写临时文件 → <code>os.replace</code>；覆盖原文件前生成 <code>.bak</code> 或写入“覆盖备份”目录；批处理先收集产物清单，失败项可单独重试；完成报告列出被覆盖的文件。</div>
+  <div class="row accept"><b>验收</b>强制中断写盘后原文件完好；覆盖操作可从备份恢复；报告能列出所有被覆盖文件。</div>
+</article>
+
+<article class="item p2" id="p2-7">
+  <div class="item-head"><span class="id">P2-7</span><h3>日志写在用户主目录，无轮转、无入口、无崩溃捕获</h3><span class="tag">可维护性</span><span class="tag scope">main_qt.py:16-23、3429-3440</span></div>
+  <div class="row"><b>问题</b>模块导入即创建 <code>~/拾光日志</code> 并写中文文件名日志，污染主目录；无大小/天数轮转，长期使用无限增长；界面没有“打开日志”入口；非异常退出（崩溃）不会落盘；日志里夹带完整文件路径。</div>
+  <div class="row fix"><b>措施</b>改到 <code>%LOCALAPPDATA%/拾光/logs</code>，<code>RotatingFileHandler(maxBytes=2MB, backupCount=3)</code>；关于页加“打开日志目录 / 导出诊断”；安装 <code>sys.excepthook</code> 与 Qt message handler；提供路径脱敏开关。</div>
+  <div class="row accept"><b>验收</b>日志不落在主目录；单文件不超过 2MB；崩溃有堆栈记录且可从界面打开。</div>
+</article>
+
+<article class="item p2" id="p2-8">
+  <div class="item-head"><span class="id">P2-8</span><h3>发布包无法从仓库复现</h3><span class="tag">发布</span><span class="tag scope">仓库根（git 跟踪仅 7 个文件）</span></div>
+  <div class="row"><b>问题</b>没有 .spec、没有构建脚本或命令、没有 PyInstaller hook 说明（onnxruntime / PySide6 插件）、没有 exe 版本资源（文件属性 CompanyName/FileVersion 为空）、没有安装包与开始菜单/文件关联、没有签名（SmartScreen 拦截）、没有发布校验和；<code>requirements.txt</code> 把 pyinstaller 混在运行依赖里，且全部是 <code>&gt;=</code>。</div>
+  <div class="row fix"><b>措施</b>提交 <code>shiguang.spec</code> + <code>build.ps1</code>（onedir、icon、version-file、excludes、hiddenimports）；用 <code>version_info.txt</code> 填产品名/版本/公司；产出 zip + SHA256 + 更新说明；可选 Inno Setup 脚本（文件关联、开始菜单）；把 pyinstaller 移到 <code>requirements-dev.txt</code> 并锁版本。</div>
+  <div class="row accept"><b>验收</b>干净机器按 README 两条命令可产出可运行包；exe 属性显示 5.2；重复构建产物大小差异小于 2%。</div>
+</article>
+
+<article class="item p2" id="p2-9">
+  <div class="item-head"><span class="id">P2-9</span><h3>版本号四处手改，注释还停在 5.1</h3><span class="tag">发布 / 一致性</span><span class="tag scope">main_qt.py:13、3294-3301；WHATSNEW.md；README.md:33；409/711</span></div>
+  <div class="row"><b>问题</b>APP_VERSION、更新弹窗手写 HTML、WHATSNEW、README 的“拾光5.2.exe”四处独立维护；QSS 头注释写“拾光 5.1”；更新弹窗与 WHATSNEW 文案已经出现措辞差异；将来漏改一处就会出现“版本 5.3 但弹窗写 5.2”。</div>
+  <div class="row fix"><b>措施</b>以 APP_VERSION 为唯一来源，CHANGELOG 用结构化常量渲染弹窗；README 与 spec 的版本由构建脚本注入；QSS 注释去掉版本号；加一条发布前检查（grep 旧版本号）。</div>
+  <div class="row accept"><b>验收</b>改一处版本号，关于/更新弹窗/README/exe 属性全部一致。</div>
+</article>
+
+<article class="item p2" id="p2-10">
+  <div class="item-head"><span class="id">P2-10</span><h3>许可与文案自相矛盾，模型权重许可未声明</h3><span class="tag">合规</span><span class="tag scope">LICENSE、main_qt.py:3345-3355、README.md:41-45</span></div>
+  <div class="row"><b>问题</b>LICENSE 是 MIT（允许商用、修改、再分发），但关于框写“个人可免费使用”“请勿擅自修改后冒充原版分发”，README 又写“可自由使用、复制、修改、分发”，三处口径冲突；模型权重许可未说明——RMBG-1.4 官方为非商用许可，随 MIT 项目分发需核实授权；发布包没有第三方许可清单。</div>
+  <div class="row fix"><b>措施</b>统一为 MIT 表述（如需保护品牌，用“名称/标识不得暗示官方背书”的商标说明，而不是限制修改）；README 与关于页增“第三方组件与模型许可”小节，核实 BiRefNet / RMBG / U²-Net / PySide6(LGPL) / onnxruntime / Pillow 的再分发要求；<code>models/</code> 内附 LICENSE。</div>
+  <div class="row accept"><b>验收</b>三处文案一致；发布包内含完整第三方许可清单；模型授权有书面依据。</div>
+</article>
+
+<article class="item p2" id="p2-11">
+  <div class="item-head"><span class="id">P2-11</span><h3>README 与实现不符，缺源码运行与模型准备说明</h3><span class="tag">文档</span><span class="tag scope">README.md:9、12、24-37</span></div>
+  <div class="row"><b>问题</b>README 只描述发行包结构，没有依赖安装、<code>python main_qt.py</code>、模型放置路径、日志位置、支持格式与已知限制；“缩略图墙”未实现；“PNG 批量压缩”实际不生效；模型链只提 birefnet/rmbg，代码还有 u2net 兜底。</div>
+  <div class="row fix"><b>措施</b>补“从源码运行 / 构建 / 模型准备 / 故障排查”四节；特性描述与实现对齐（未完成能力标注实验性）；加界面截图、快捷键表、支持格式矩阵。</div>
+  <div class="row accept"><b>验收</b>新机器照 README 可在 10 分钟内跑起来；每条特性都能当场验证。</div>
+</article>
+
+<article class="item p2" id="p2-12">
+  <div class="item-head"><span class="id">P2-12</span><h3>无测试、无 lint、无 CI，依赖不锁版本</h3><span class="tag">工程</span><span class="tag scope">仓库结构 / requirements.txt</span></div>
+  <div class="row"><b>问题</b>没有单元测试（几何表、蒙版、命名、路径校验最适合测）、无 ruff/format 配置、无 CI、无类型标注；依赖全用 <code>&gt;=</code>，PySide6 6.6→6.10 的 QSS 渲染差异会直接改变观感，出问题无法复现。</div>
+  <div class="row fix"><b>措施</b>加 <code>requirements.lock</code>（pip-tools/uv 生成）；引入 ruff + 少量 pytest（布局几何、fmt_size、路径校验、去重命名）；GitHub Actions 用 Windows runner 跑 ruff + pytest；关键函数补类型标注。</div>
+  <div class="row accept"><b>验收</b>CI 通过；锁文件可复现同版本依赖；新增几何/命名逻辑有测试覆盖。</div>
+</article>
+
+<article class="item p2" id="p2-13">
+  <div class="item-head"><span class="id">P2-13</span><h3>不解析命令行参数，也没有单实例</h3><span class="tag">功能 / 稳定</span><span class="tag scope">main_qt.py:3444、全文无 QLocalServer</span></div>
+  <div class="row"><b>问题</b>双击图片或用“打开方式”指向拾光不会打开文件（argv 未解析）；可开多个实例，同一文件被两个窗口同时编辑会互相覆盖；没有“最近打开”。</div>
+  <div class="row fix"><b>措施</b>解析 <code>sys.argv[1:]</code> 为待打开文件/目录；用 QLocalServer/QLocalSocket 做单实例并把参数转给已运行实例；配合安装包注册文件关联。</div>
+  <div class="row accept"><b>验收</b>双击关联图片能在已运行窗口打开；不会出现两个实例同时编辑同一文件。</div>
+</article>
+
+<article class="item p2" id="p2-14">
+  <div class="item-head"><span class="id">P2-14</span><h3>Windows 兼容细节：字体、长路径、跨盘、DPI、任务栏</h3><span class="tag">兼容性</span><span class="tag scope">main_qt.py:3447-3449、2758、1196/1281、1287-1299</span></div>
+  <div class="row"><b>问题</b>界面字体硬编码“Microsoft YaHei UI”，非 Windows 或精简系统回落不可控；水印依赖 <code>msyh.ttc</code> 文件名；<code>os.startfile</code> 仅 Windows；跨盘或网络盘 <code>os.rename</code> 直接失败；超过 260 字符路径在 <code>os.walk</code>/<code>Image.open</code> 上无处理；网络盘/OneDrive 遍历无进度；未设 AppUserModelID，任务栏可能分组到 python.exe。</div>
+  <div class="row fix"><b>措施</b>字体用 QFontDatabase 选可用无衬线并逐级回退；水印字体候选链 + 系统枚举；路径统一 abspath + 长度检查（必要时提示缩短或加 <code>\\?\</code> 前缀）；rename 失败降级 copy+remove；平台相关逻辑集中到 <code>platform_utils</code> 并用 <code>sys.platform</code> 守卫；启动时 <code>SetCurrentProcessExplicitAppUserModelID</code>；如需分数缩放一致性，设置 HighDpiScaleFactorRoundingPolicy。</div>
+  <div class="row accept"><b>验收</b>无雅黑环境文字仍可读；300 字符路径有明确提示；跨盘重命名可用；任务栏图标分组正确。</div>
+</article>
+
+<article class="item p2" id="p2-15">
+  <div class="item-head"><span class="id">P2-15</span><h3>文案术语不统一，空状态与危险提示各写各的</h3><span class="tag">文案</span><span class="tag scope">main_qt.py:1322/1569/1831/2228/2328/3347</span></div>
+  <div class="row"><b>问题</b>“质量/画质”混用；“标准蓝”与“蓝色”两套叫法；“打码强度”实际是马赛克块大小；“单个预览”实际是第一个文件；出现“请谨慎！”“！！”等口语化强调；空状态有“打开一张图片开始浏览”“添加图片后点击生成拼图预览”“未打开图片”三种句式。</div>
+  <div class="row fix"><b>措施</b>建术语表（质量、不透明度、马赛克块大小、适合窗口、1:1）并全量替换；空状态统一“暂无 X · 点击 Y 开始”；危险操作统一“此操作不可撤销，是否继续？”；按钮文案统一动宾结构。</div>
+  <div class="row accept"><b>验收</b>全文无同义异名；空状态与危险提示句式一致。</div>
+</article>
+
+<article class="item p2" id="p2-16">
+  <div class="item-head"><span class="id">P2-16</span><h3>图像处理细节：无 draft 降采样、全程 optimize、串行</h3><span class="tag">性能</span><span class="tag scope">main_qt.py:3129、3120-3137、1937-1975</span></div>
+  <div class="row"><b>问题</b>压缩每张都 <code>optimize=True</code>（JPEG 编码慢 2–3 倍）；大图压缩前未用 <code>draft()</code> 降采样，白白解码全分辨率；无并行；进度按文件数计，单张耗时很长时看起来像卡死。</div>
+  <div class="row fix"><b>措施</b>需要缩小的场景先 <code>im.draft("RGB", (max_dim*2, max_dim*2))</code>；<code>optimize</code> 只在“最小体积”开关打开时启用；QThreadPool 并行 2–4 张（PIL 计算在 C 侧，收益明显）；进度按“已处理字节 / 总字节 + 当前文件名”展示。</div>
+  <div class="row accept"><b>验收</b>100 张 1200 万像素 JPEG 压缩总耗时下降 ≥30%；进度连续变化。</div>
+</article>
+
+<h2 id="p3">七、P3 问题（打磨与长期）</h2>
+
+<article class="item p3" id="p3-1">
+  <div class="item-head"><span class="id">P3-1</span><h3>动效过载：每个按钮都挂阴影特效并动画模糊半径</h3><span class="tag">视觉 / 性能</span><span class="tag scope">main_qt.py:201-230、3244-3249</span></div>
+  <div class="row"><b>问题</b>10 个操作按钮 + 6 个导航按钮各挂一个 QGraphicsDropShadowEffect，hover 时动画 blurRadius；侧边栏还有 30px 大模糊阴影；叠加全窗透明背景与光晕重绘，在集显/远程桌面下明显掉帧；导航项 hover 阴影与选中态互相干扰。</div>
+  <div class="row fix"><b>措施</b>只保留主行动按钮的阴影动画；导航/次按钮改为背景与边框过渡（QSS + 150ms）；侧栏阴影改为静态 1px 边 + 轻微渐隐；提供“减少动效”设置。</div>
+  <div class="row accept"><b>验收</b>集显与远程桌面下 hover 无卡顿；动效只出现在关键动作上。</div>
+</article>
+
+<article class="item p3" id="p3-2">
+  <div class="item-head"><span class="id">P3-2</span><h3>光晕尺寸写死，4K 与浅色主题下几乎不可见</h3><span class="tag">视觉 / 性能</span><span class="tag scope">main_qt.py:71-82、115-153</span></div>
+  <div class="row"><b>问题</b>光晕半径写死 380/320/500/250px，窗口拉宽到 2560 后覆盖不到一半；浅色主题 alpha 仅 15–28，观感接近纯灰；每帧对 4 个光晕各画 6 层渐变椭圆，窗口拖动时全量重绘。</div>
+  <div class="row fix"><b>措施</b>半径按窗口短边比例计算（如 0.35 / 0.25）并随 resize 更新；浅色主题提高对比或改用“顶部柔光 + 极细网格”；把背景渲染到 QPixmap 缓存，仅在 resize/切主题时重绘；如需真实玻璃感，用 QGraphicsBlurEffect 对背景截图做局部模糊（GlassPanel 已有雏形，可直接补完）。</div>
+  <div class="row accept"><b>验收</b>1920/2560 宽下光晕比例一致；浅色主题不平淡；拖动窗口不掉帧。</div>
+</article>
+
+<article class="item p3" id="p3-3">
+  <div class="item-head"><span class="id">P3-3</span><h3>关于/更新弹窗是手写 HTML 的 QMessageBox</h3><span class="tag">视觉</span><span class="tag scope">main_qt.py:3294-3301、3345-3355</span></div>
+  <div class="row"><b>问题</b>用 QMessageBox + <code>&lt;h3&gt;/&lt;p&gt;/&lt;hr&gt;</code> 拼内容，字号与主界面不一致；没有图标、版本徽标、更新日期；条目不可滚动，以后内容变多会溢出；与主界面设计语言完全脱节。</div>
+  <div class="row fix"><b>措施</b>做统一 AboutDialog / WhatsNewDialog（logo、版本、日期、条目列表、可滚动、反馈邮箱按钮），内容来自结构化数据；与主界面共用 token 与圆角。</div>
+  <div class="row accept"><b>验收</b>两个弹窗与主界面同源；条目多时可滚动。</div>
+</article>
+
+<article class="item p3" id="p3-4">
+  <div class="item-head"><span class="id">P3-4</span><h3>标题栏无品牌元素，按钮用字符，关闭态过重</h3><span class="tag">视觉</span><span class="tag scope">main_qt.py:3206-3232</span></div>
+  <div class="row"><b>问题</b>标题栏只有一行文字，没有应用图标；窗口按钮用 — □ ✕ 字符，热区 40×32 但字形大小不一；关闭 hover 整块红与整体克制风格冲突；“关于”入口放在侧栏中部而非底部。</div>
+  <div class="row fix"><b>措施</b>左侧放 16/20px logo + 名称 + 弱化版本号；窗口按钮 46×32 热区、10px 线性图标；关闭 hover 用 12% 红底 + 红图标；关于移到侧栏底部并加分隔线。</div>
+  <div class="row accept"><b>验收</b>标题栏有品牌识别；按钮观感接近系统；侧栏层级清晰。</div>
+</article>
+
+<article class="item p3" id="p3-5">
+  <div class="item-head"><span class="id">P3-5</span><h3>拼图交互只靠上下按钮，无拖拽与单元微调</h3><span class="tag">交互</span><span class="tag scope">main_qt.py:1358-1376、1321/1599</span></div>
+  <div class="row"><b>问题</b>排序只能点“上移/下移”；没有每张图独立位置与缩放（offsets 无 UI）；布局缩略图不可点击预览；没有边框/阴影/圆角阴影等常见能力。</div>
+  <div class="row fix"><b>措施</b>列表启用 InternalMove 拖拽；预览区双击单元进入微调（拖动偏移 + 滚轮缩放）并写回 offsets；缩略图 hover 放大预览；预留边框/阴影开关。</div>
+  <div class="row accept"><b>验收</b>拖拽排序生效；单元可微调并持久化到生成结果。</div>
+</article>
+
+<article class="item p3" id="p3-6">
+  <div class="item-head"><span class="id">P3-6</span><h3>压缩预览对话框固定 760×520，两图不同高</h3><span class="tag">交互</span><span class="tag scope">main_qt.py:1892-1927</span></div>
+  <div class="row"><b>问题</b>窗口固定尺寸不可缩放、不可拖动分割；原图与压缩图各自 thumbnail 到 320，长宽比不同导致视觉大小不等；无 1:1 与拖动对比。</div>
+  <div class="row fix"><b>措施</b>用 QSplitter 可拖动，两图同高对齐；支持 1:1 与拖动分割对比；显示客观差异指标（如 PSNR，可选）。</div>
+  <div class="row accept"><b>验收</b>两图等高可比；窗口可缩放；可 1:1 查看细节。</div>
+</article>
+
+<article class="item p3" id="p3-7">
+  <div class="item-head"><span class="id">P3-7</span><h3>没有首次引导与帮助入口</h3><span class="tag">体验</span><span class="tag scope">全文无帮助/引导</span></div>
+  <div class="row"><b>问题</b>首次使用无引导；AI 模型准备、批处理规则、快捷键全靠猜；出错后唯一出路是发邮件。</div>
+  <div class="row fix"><b>措施</b>首次启动三步引导（打开图片 → 选择功能 → 模型准备）；F1 帮助面板含快捷键表、常见问题、日志位置；模型缺失时直接给“打开模型说明”按钮。</div>
+  <div class="row accept"><b>验收</b>新用户不看外部文档能完成一次抠图与一次批处理。</div>
+</article>
+
+<article class="item p3" id="p3-8">
+  <div class="item-head"><span class="id">P3-8</span><h3>打印只有浏览页，且无预览与设置</h3><span class="tag">功能一致性</span><span class="tag scope">main_qt.py:1048、1191-1199</span></div>
+  <div class="row"><b>问题</b>只有浏览页有“打印”，且直接调系统“打印”动词，没有预览、份数、纸张；编辑页改完图反而不能打印；非 Windows 直接失败；与右键菜单里的打印重复。</div>
+  <div class="row fix"><b>措施</b>抽 <code>print_image(path)</code>，用 QPrinter/QPrintDialog 统一（预览、纸张、份数），浏览与编辑页共用；无打印服务时禁用按钮；移除重复入口。</div>
+  <div class="row accept"><b>验收</b>两页打印行为一致；可预览与设置份数。</div>
+</article>
+
+<h2 id="tokens">八、视觉规范基线（建议落成 TOKENS）</h2>
+<p>以下取值是在现有实现上收敛得到的，可直接作为后续所有改动的唯一依据。落地方式：在 <code>build_qss()</code> 内部用模板插值，调用方保持不变，符合“不改单文件结构”的约束。</p>
+
+<h3 style="margin:18px 0 8px">颜色</h3>
+<table>
+  <thead><tr><th>语义</th><th>深色</th><th>浅色</th><th>用途 / 备注</th></tr></thead>
+  <tbody>
+    <tr><td>bg.base</td><td><code>#08081A</code> → <code>#0A0A1E</code> 渐变</td><td><code>#F4F5FA</code> → <code>#F0F1F6</code></td><td>窗口基底，沿用现有光晕背景。</td></tr>
+    <tr><td>surface.glass</td><td><code>rgba(255,255,255,.05)</code></td><td><code>rgba(255,255,255,.62)</code></td><td>面板/卡片底，替代现在的 .03/.04/.5 混用。</td></tr>
+    <tr><td>border</td><td><code>rgba(255,255,255,.10)</code></td><td><code>rgba(0,0,0,.10)</code></td><td>统一 1px 描边，去掉 .06/.08/.12/.14 的碎片值。</td></tr>
+    <tr><td>text.primary</td><td><code>rgba(255,255,255,.92)</code></td><td><code>#1A1A1A</code></td><td>标题与主要内容。</td></tr>
+    <tr><td>text.secondary</td><td><code>rgba(255,255,255,.62)</code></td><td><code>#5A5A5A</code></td><td>说明文字。</td></tr>
+    <tr><td>text.tertiary</td><td><code>rgba(255,255,255,.42)</code></td><td><code>#8A8A8A</code></td><td>仅用于不可交互提示，12→13px 以提高可读性。</td></tr>
+    <tr><td>accent</td><td><code>#6F6FFF</code></td><td><code>#6F6FFF</code></td><td>主色，唯一来源。</td></tr>
+    <tr><td>accent.hover / pressed</td><td colspan="2"><code>#5B5BFF</code> / <code>#4B4BE3</code></td><td>废除 #8B8BFF 作为按钮色，仅保留为“选中文字色”。</td></tr>
+    <tr><td>accent.text</td><td><code>#8B8BFF</code></td><td><code>#5B5BFF</code></td><td>选中项文字与图标。</td></tr>
+    <tr><td>success / danger / warning</td><td colspan="2"><code>#27D2BF</code> / <code>#E53935</code> / <code>#F2A33C</code></td><td>目前只有 success（进度条渐变）与 danger（关闭按钮），需补齐语义色。</td></tr>
+  </tbody>
+</table>
+
+<h3 style="margin:18px 0 8px">字体与字号</h3>
+<table>
+  <thead><tr><th>层级</th><th>字号</th><th>字重</th><th>用途</th></tr></thead>
+  <tbody>
+    <tr><td>Display</td><td>18px</td><td>600</td><td>关于/更新弹窗标题、空状态标题。</td></tr>
+    <tr><td>Title</td><td>15px</td><td>600</td><td>页面标题、分组标题。</td></tr>
+    <tr><td>Body</td><td>13px</td><td>400</td><td>全局基准（替代 9pt 与 14px 混用）。</td></tr>
+    <tr><td>Caption</td><td>12px</td><td>400</td><td>仅用于辅助标注，不再叠加低透明度。</td></tr>
+    <tr><td>数字/代码</td><td>12px</td><td>400</td><td>Cascadia Code / Consolas，用于日志与数值。</td></tr>
+  </tbody>
+</table>
+<p style="font-size:13px;color:var(--ink-3)">字体族：优先“Microsoft YaHei UI”，回退“Microsoft YaHei / PingFang SC / 思源黑体 / sans-serif”，由 QFontDatabase 选择，不再硬编码单一字体。</p>
+
+<h3 style="margin:18px 0 8px">圆角 / 间距 / 尺寸 / 动效</h3>
+<table>
+  <thead><tr><th>类别</th><th>取值</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>圆角</td><td>4 / 8 / 12</td><td>4=小标签与色块，8=输入框/按钮/列表项，12=面板/卡片/菜单/对话框；废除 2/3/6/7/9/10。</td></tr>
+    <tr><td>间距</td><td>4 的倍数</td><td>页面边距 20，分组内边距 16，控件间距 8/12，栅格 4。</td></tr>
+    <tr><td>控件高度</td><td>按钮 32 / 输入 30 / 小按钮 28 / 标题栏 44 / 侧栏 168</td><td>窗口按钮热区 46×32，图标 16/20。</td></tr>
+    <tr><td>动效</td><td>150–200ms，OutCubic</td><td>只用于主按钮、页面切换、折叠展开；不做阴影模糊动画；提供“减少动效”。</td></tr>
+    <tr><td>图标</td><td>SVG，1.5px 描边，currentColor</td><td>16/20 两档，随主题上色，替换全部 Unicode 字符。</td></tr>
+    <tr><td>对话框</td><td>宽 480 / 640，最大 720</td><td>标题 15px、正文 13px、按钮右对齐、圆角 12、玻璃底、Esc 关闭。</td></tr>
+  </tbody>
+</table>
+
+<h2 id="plan">九、实施路线（三批，小步回归）</h2>
+
+<div class="card" style="margin-bottom:12px">
+  <h4>批次 1 · 可用性与数据安全（对应全部 P0）</h4>
+  <p>目标：让 App“敢用”。窗口可缩放、旋转不丢编辑、删除进回收站、覆盖有确认、保存有异常提示、长任务不卡界面、AI 有忙碌态、拼图几何正确、内存可控、缩略图墙落地、版本弹窗不再重复。</p>
+  <p style="margin-top:8px"><b>建议顺序</b>：P0-10 → P0-3/P0-4（数据安全优先）→ P0-1 → P0-2 → P0-7 → P0-5/P0-6 → P0-8 → P0-9。</p>
+</div>
+<div class="card" style="margin-bottom:12px">
+  <h4>批次 2 · 视觉统一（对应 P1-1 ~ P1-20）</h4>
+  <p>目标：让 App“像个产品”。先落 TOKENS 与 QSS 模板（P1-5），再统一对话框（P1-2）与控件状态（P1-3），随后换图标（P1-4）、改画布（P1-1）、对齐间距（P1-6）、重排编辑页（P1-7）。功能口径类问题（P1-9 ~ P1-19）穿插修复，避免样式返工。</p>
+</div>
+<div class="card">
+  <h4>批次 3 · 工程化与打磨（P2 + P3）</h4>
+  <p>目标：让项目“可持续”。清死代码、补 .spec 与构建脚本、版本单源、许可与文档、测试与 CI、设置持久化与快捷键、Windows 兼容细节；最后做动效、光晕、关于弹窗等观感打磨。</p>
+</div>
+
+<div class="note" style="margin-top:18px">
+  <b>约束与取舍</b>：按团队规则不拆分 main_qt.py 的单文件结构。上述所有措施都可限制在“新增少量函数 + 修改局部布局/样式 + 替换独立方法体”的范围内；
+  TOKENS 化在 <code>build_qss()</code> 内部完成，线程化只新增 Worker 类，不改页面组织。每批结束必须跑第十节回归清单，并在深/浅两主题下逐页截图对比。
+</div>
+
+<h2 id="regress">十、回归清单（每批结束必跑）</h2>
+<table>
+  <thead><tr><th>#</th><th>场景</th><th>期望</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>深/浅主题 × 5 页 + 4 类弹窗截图</td><td>无白色区域、无未着色控件、无直角残留。</td></tr>
+    <tr><td>2</td><td>窗口 1024×700 / 1280×820 / 1920×1080 / 125% 缩放</td><td>无横向溢出、无文字截断、图标不模糊。</td></tr>
+    <tr><td>3</td><td>编辑：打开 4000×3000 → 标注 → 旋转 90° → 撤销 → 裁剪 → 保存 jpg/jpeg/png</td><td>标注保留、撤销正确、三种扩展名均可保存。</td></tr>
+    <tr><td>4</td><td>水印：文字/图片添加、拖动、删除、撤销、保存</td><td>位置与透明度正确、可撤销、导出包含水印。</td></tr>
+    <tr><td>5</td><td>AI：有模型 / 无模型 / 取消 / 超大图</td><td>有忙碌态、可取消、无模型给引导、不崩溃。</td></tr>
+    <tr><td>6</td><td>拼图：12 种布局逐一生成</td><td>张数 = 格数、不越界、与缩略图一致。</td></tr>
+    <tr><td>7</td><td>压缩：PNG / 带 EXIF 的 JPG / 后缀留空 / 输出=源目录</td><td>方向正确、有覆盖确认、PNG 行为与说明一致。</td></tr>
+    <tr><td>8</td><td>批处理：4 任务 × 保留子目录 × 覆盖开关 × 中途取消</td><td>参数不丢、计数一致、覆盖行为可验证、可取消。</td></tr>
+    <tr><td>9</td><td>删除 / 重命名 / 300 字符路径 / a.jpg 与 A.jpg 同目录</td><td>可恢复、校验明确、不重复添加同一文件。</td></tr>
+    <tr><td>10</td><td>首次启动（可写目录 / 只读目录）</td><td>只弹一次更新说明，不因写入失败反复弹出。</td></tr>
+  </tbody>
+</table>
+
+<h2 id="open">十一、待确认项</h2>
+<ul class="tight">
+  <li><b>模型授权</b>：RMBG-1.4 的再分发许可需要确认；BiRefNet-Portrait 的具体许可条款与权重来源需在 README 中写明。这一项影响能否以 MIT 发布整包。</li>
+  <li><b>模型体量</b>：BiRefNet 1024 输入在低配 CPU 上的单次推理耗时未知，需实机测量后再决定是否加“快速模式 / 仅在选区推理”。</li>
+  <li><b>发布形态</b>：目前是 one-dir 免安装包；是否需要安装器（文件关联、开始菜单、卸载）需产品确认，这会决定 P2-8/P2-13 的落地方式。</li>
+  <li><b>运行截图</b>：本环境缺 PySide6/Pillow，未做视觉复核；建议在 Windows 实机按回归清单第 1、2 条先截一组基线图，作为后续改动的对照。</li>
+  <li><b>拼图能力边界</b>：是否要做“单元偏移/缩放”（现 offsets 为死数据）需产品确认；不做则建议直接删除相关代码，避免继续维护假功能。</li>
+  <li><b>是否保留实验皮肤代码</b>：SKINS/build_skin_override 属 5.1 遗留，建议确认后整段删除。</li>
+</ul>
+
+<footer>
+  <span>拾光 Shiguang · 全面评估报告 · 2026-12-28 · 基于 main_qt.py @ 9769aba</span>
+  <span>本轮仅评估，未修改任何源码</span>
+</footer>
+
+</div>
+</body>
+</html>
