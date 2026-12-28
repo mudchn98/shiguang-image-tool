@@ -1,32 +1,77 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller one-dir 打包配置（Windows）
+"""拾光 PyInstaller one-dir 打包配置（Windows / Linux 通用）
 
 用法：
     pyinstaller --clean --noconfirm 拾光.spec
 
-产物：
-    dist/拾光5.2/拾光5.2.exe + _internal/
-
-说明：
-    - models/ 不入库，也不打进 exe；构建前把 ONNX 模型放到 models/ 下，
-      由 build.ps1 复制到 _internal/models/。
-    - onnxruntime / PySide6 的插件由 PyInstaller hook 自动收集。
+版本号唯一来源：main_qt.py 的 APP_VERSION（本文件不写死版本）。
+模型分发范围：只随包 birefnet + u2net；RMBG-1.4 按许可不随包分发，
+即使源码 models/ 下存在 rmbg 也会被过滤掉（程序保留本地加载分支）。
 """
 import os
-import sys
+import re
+import shutil
 
-APP_NAME = "拾光5.2"
-APP_VERSION = "5.2.0.0"
-
-block_cipher = None
+APP_NAME = "拾光"
 here = os.path.abspath(globals().get("SPECPATH") or os.path.dirname(os.path.abspath(__file__)))
+
+# ── 版本号：从 main_qt.py 解析，避免与程序漂移 ──
+_main_py = os.path.join(here, "main_qt.py")
+with open(_main_py, encoding="utf-8") as f:
+    _src = f.read()
+_m = re.search(r'^APP_VERSION\s*=\s*"([^"]+)"', _src, re.M)
+if not _m:
+    raise SystemExit("未能从 main_qt.py 解析 APP_VERSION")
+APP_VERSION = _m.group(1)
+_parts = (APP_VERSION.split(".") + ["0", "0", "0", "0"])[:4]
+APP_VERSION_QUAD = ".".join(p if p.isdigit() else "0" for p in _parts)
+print(f"[spec] APP_VERSION={APP_VERSION} VersionInfo={APP_VERSION_QUAD}")
+
+# ── 版本资源：模板替换，避免 version_info.txt 里再写一份版本号 ──
+_vi_tpl = os.path.join(here, "version_info.txt")
+_vi_out = os.path.join(here, "build", "version_info.txt")
+os.makedirs(os.path.dirname(_vi_out), exist_ok=True)
+with open(_vi_tpl, encoding="utf-8") as f:
+    _vi = f.read()
+_vi = (_vi.replace("@APP_VERSION_QUAD_COMMA@", APP_VERSION_QUAD.replace(".", ", "))
+          .replace("@APP_VERSION_QUAD@", APP_VERSION_QUAD)
+          .replace("@APP_VERSION@", APP_VERSION))
+with open(_vi_out, "w", encoding="utf-8") as f:
+    f.write(_vi)
 
 datas = [
     (os.path.join(here, "icon.ico"), "."),
     (os.path.join(here, "LICENSE"), "."),
     (os.path.join(here, "README.md"), "."),
     (os.path.join(here, "WHATSNEW.md"), "."),
+    (os.path.join(here, "THIRD-PARTY-NOTICES.md"), "."),
 ]
+
+# ── 模型：只打包 birefnet 与 u2net（RMBG-1.4 不随包分发）──
+MODEL_KEYS = ("birefnet", "u2net")
+_src_models = os.path.join(here, "models")
+if os.path.isdir(_src_models):
+    _stage = os.path.join(here, "build", "models_stage")
+    if os.path.isdir(_stage):
+        shutil.rmtree(_stage)
+    os.makedirs(_stage, exist_ok=True)
+    _picked = []
+    for _name in MODEL_KEYS:
+        _src = os.path.join(_src_models, _name)
+        if os.path.isdir(_src):
+            shutil.copytree(_src, os.path.join(_stage, _name))
+            _picked.append(_name)
+    if os.path.isdir(os.path.join(_src_models, "rmbg")):
+        print("[spec] 检测到 models/rmbg：按许可不随包分发，已跳过")
+    if _picked:
+        datas.append((_stage, "models"))
+        print("[spec] 随包模型：" + "、".join(_picked))
+    else:
+        print("[spec] models/ 下没有 birefnet 或 u2net，本次载荷不含 AI 模型")
+else:
+    print("[spec] 未找到 models/，本次载荷不含 AI 模型")
+
+block_cipher = None
 
 hiddenimports = [
     "PySide6.QtSvg",
@@ -36,7 +81,7 @@ hiddenimports = [
 ]
 
 a = Analysis(
-    [os.path.join(here, "main_qt.py")],
+    [_main_py],
     pathex=[here],
     binaries=[],
     datas=datas,
@@ -49,9 +94,6 @@ a = Analysis(
         "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtWebEngineCore",
         "PySide6.Qt3DCore", "PySide6.QtMultimedia",
     ],
-    win_no_prefer_redirects=False,
-    win_private_assemblies=False,
-    cipher=block_cipher,
     noarchive=False,
 )
 
@@ -74,7 +116,7 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
     icon=os.path.join(here, "icon.ico"),
-    version=os.path.join(here, "version_info.txt"),
+    version=_vi_out,
 )
 
 coll = COLLECT(

@@ -4133,7 +4133,8 @@ class EditPage(QWidget):
                 self, title,
                 "未找到本地 AI 模型。\n\n请把模型放到：\n"
                 f"{hint}\n\n"
-                "也支持 models/rmbg/model.onnx（兜底）与 models/u2net/u2net.onnx（回退）。\n"
+                "主模型：models/birefnet/model.onnx；兜底：models/u2net/u2net.onnx。\n"
+                "RMBG-1.4 不随包分发；如已自备可放到 models/rmbg/model.onnx。\n"
                 "模型仅在本地推理，不联网、不上传图片。")
         else:
             _error(self, title, RuntimeError(msg))
@@ -5176,7 +5177,8 @@ class MainWindow(QMainWindow):
             "<p>把图片或文件夹直接拖进窗口即可导入</p>"
             "<h3>AI 抠图</h3>"
             "<p>把 ONNX 模型放到程序目录的 models/ 下："
-            "models/birefnet/model.onnx（推荐）、models/rmbg/model.onnx、models/u2net/u2net.onnx</p>"
+            "models/birefnet/model.onnx（主模型）、models/u2net/u2net.onnx（兜底）。"
+            "RMBG-1.4 不随包分发，自备可放 models/rmbg/model.onnx</p>"
             "<h3>格式与位置</h3>"
             f"<p>可读：{' '.join(SUPPORTED_READ)}<br>可写：{' '.join(SUPPORTED_WRITE)}</p>"
             f"<p>日志目录：{LOG_DIR}</p>")

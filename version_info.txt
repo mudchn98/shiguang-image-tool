@@ -1,9 +1,10 @@
 # UTF-8
-# PyInstaller 版本资源：让 exe 属性页显示公司、版本与版权
+# PyInstaller 版本资源模板：@APP_VERSION@ / @APP_VERSION_QUAD@ 由 拾光.spec 在构建时
+# 用 main_qt.py 的 APP_VERSION 替换并写到 build/version_info.txt，请勿手写版本号。
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(5, 2, 0, 0),
-    prodvers=(5, 2, 0, 0),
+    filevers=(@APP_VERSION_QUAD_COMMA@),
+    prodvers=(@APP_VERSION_QUAD_COMMA@),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -17,12 +18,12 @@ VSVersionInfo(
         '080404b0',
         [StringStruct('CompanyName', 'Shiguang'),
          StringStruct('FileDescription', '拾光 图片查看与编辑工具'),
-         StringStruct('FileVersion', '5.2.0.0'),
+         StringStruct('FileVersion', '@APP_VERSION_QUAD@'),
          StringStruct('InternalName', 'Shiguang'),
          StringStruct('LegalCopyright', 'Copyright (c) 2026 mudchn98, MIT License'),
-         StringStruct('OriginalFilename', '拾光5.2.exe'),
+         StringStruct('OriginalFilename', '拾光.exe'),
          StringStruct('ProductName', '拾光 Shiguang'),
-         StringStruct('ProductVersion', '5.2.0.0')])
+         StringStruct('ProductVersion', '@APP_VERSION_QUAD@')])
     ]),
     VarFileInfo([VarStruct('Translation', [2052, 1200])])
   ]

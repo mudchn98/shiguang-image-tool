@@ -35,12 +35,14 @@ AI 抠图与证件照换背景走本地 ONNX 推理，模型不入库，需要�
 
 ```
 models/
-  birefnet/model.onnx   推荐，BiRefNet-Portrait，1024 输入，边缘最佳
-  rmbg/model.onnx       兜底，RMBG-1.4
-  u2net/u2net.onnx      回退，U²-Net，320 输入
+  birefnet/model.onnx   BiRefNet-Portrait 主模型，1024 输入，边缘最佳
+  u2net/u2net.onnx      U²-Net 兜底模型，320 输入
 ```
 
-程序按 birefnet → rmbg → u2net 的顺序查找，找到哪个用哪个。
+分发口径：**BiRefNet 主模型 + u2net 兜底，RMBG-1.4 不随包分发**（其许可为非商用）。
+安装包与绿色版只包含 `birefnet` 与 `u2net`；程序保留 `birefnet → rmbg → u2net` 的本地加载分支，
+用户自备 `rmbg/model.onnx` 放入 `_internal/models/rmbg/` 时仍会生效，但该文件不属于本项目分发物。
+
 打包运行时模型放在 `_internal/models/` 下；源码运行时放在 `main_qt.py` 同级 `models/` 下。
 模型缺失时「AI 去背景」会提示放置路径，其余功能不受影响。
 
@@ -77,15 +79,27 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ## 目录结构
 
 ```
-main_qt.py           唯一源码（界面、主题、五个页面、图像算法）
-拾光.spec            PyInstaller one-dir 配置
-build.ps1            Windows 打包脚本
-version_info.txt     exe 版本资源
-tests/               核心逻辑单元测试
-requirements.txt     运行依赖
-requirements-dev.txt 开发与校验依赖
-LICENSE              MIT
+main_qt.py                   唯一源码（界面、主题、五个页面、图像算法）
+拾光.spec                    PyInstaller one-dir 配置（版本取自 APP_VERSION，模型只含 birefnet/u2net）
+build.ps1                    Windows 绿色版打包脚本
+version_info.txt             exe 版本资源模板（构建时注入版本号）
+installer/                   Inno Setup 6 安装器（主安装器 + 独立模型包 + 构建脚本）
+THIRD-PARTY-NOTICES.md       第三方模型许可声明（随包分发）
+tests/                       核心逻辑单元测试
+requirements.txt             运行依赖
+requirements-dev.txt         开发与校验依赖
+LICENSE                      MIT
 ```
+
+## 安装包
+
+```powershell
+.\build.ps1                                   # 绿色版 dist\拾光
+.\installer\build-installer.ps1 -IncludeModels # 安装包（模型可选组件）
+```
+
+安装器默认按用户安装到 `%LOCALAPPDATA%\Programs\拾光`，开始菜单含「版本更新日志」与
+「第三方模型许可」入口；详见 [installer/README.md](installer/README.md)。
 
 ## 开发校验
 
@@ -101,7 +115,7 @@ python -m pytest -q
 本项目以 [MIT License](LICENSE) 发布：可自由使用、复制、修改、分发，保留版权与许可声明即可。
 
 第三方组件与模型权重遵循各自许可：PySide6（LGPL）、Pillow（HPND）、onnxruntime（MIT）、
-numpy（BSD）。RMBG-1.4 权重官方为非商用许可，U²-Net 为 Apache-2.0，
-BiRefNet 以其发布页许可为准；随包分发模型前请自行确认许可范围。
+numpy（BSD）。随包分发的模型为 BiRefNet-Portrait（MIT）与 U²-Net（Apache-2.0）；
+RMBG-1.4（CC BY-NC 4.0）不随包分发。完整许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
 反馈：shiguang.app@qq.com
