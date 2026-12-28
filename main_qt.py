@@ -3,6 +3,7 @@
 import sys, os, io, math, json, re, shutil, hashlib, logging
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
+from string import Template
 
 APP_VERSION = "5.2"
 APP_NAME = "拾光"
@@ -474,11 +475,308 @@ QStatusBar QLabel {{ color: {p['sub']}; }}
 
 
 def build_qss(theme="dark"):
-    """根据主题生成 QSS 样式表"""
-    if theme == "dark":
-        return QSS_DARK
-    else:
-        return QSS_LIGHT
+    """根据主题生成 QSS：基础玻璃样式 + 统一覆盖层（token 驱动）"""
+    base = QSS_DARK if theme == "dark" else QSS_LIGHT
+    return base + _qss_unified(theme)
+
+
+# ═══════════════════════════════════════════════════════════
+# 设计 token：颜色 / 字号 / 圆角 / 间距的唯一来源
+# ═══════════════════════════════════════════════════════════
+TOKENS = {
+    "dark": {
+        "bg": "#08081A", "panel": "rgba(255,255,255,0.05)",
+        "panel2": "rgba(255,255,255,0.035)", "border": "rgba(255,255,255,0.10)",
+        "border_strong": "rgba(255,255,255,0.18)", "text": "rgba(255,255,255,0.92)",
+        "text2": "rgba(255,255,255,0.62)", "text3": "rgba(255,255,255,0.42)",
+        "accent": "#6F6FFF", "accent_hover": "#5B5BFF", "accent_press": "#4B4BE3",
+        "accent_text": "#8B8BFF", "accent_soft": "rgba(111,111,255,0.16)",
+        "input_bg": "rgba(255,255,255,0.06)", "input_border": "rgba(255,255,255,0.12)",
+        "hover": "rgba(255,255,255,0.08)", "press": "rgba(255,255,255,0.12)",
+        "danger": "#FF6B6B", "success": "#27D2BF", "warning": "#F2A33C",
+        "menu_bg": "rgba(22,22,44,0.98)", "tooltip_bg": "rgba(22,22,44,0.97)",
+        "scroll": "rgba(255,255,255,0.18)", "canvas": "#101026",
+        "ink": "#FFFFFF", "close_hover": "rgba(229,57,53,0.20)",
+    },
+    "light": {
+        "bg": "#F4F5FA", "panel": "rgba(255,255,255,0.72)",
+        "panel2": "rgba(255,255,255,0.55)", "border": "rgba(0,0,0,0.10)",
+        "border_strong": "rgba(0,0,0,0.16)", "text": "#1A1A1A",
+        "text2": "#5A5A62", "text3": "#8A8A94",
+        "accent": "#6F6FFF", "accent_hover": "#5B5BFF", "accent_press": "#4B4BE3",
+        "accent_text": "#5B5BFF", "accent_soft": "rgba(111,111,255,0.12)",
+        "input_bg": "#FFFFFF", "input_border": "rgba(0,0,0,0.12)",
+        "hover": "rgba(0,0,0,0.05)", "press": "rgba(0,0,0,0.08)",
+        "danger": "#C62828", "success": "#0E9E8C", "warning": "#B26A00",
+        "menu_bg": "rgba(255,255,255,0.98)", "tooltip_bg": "#FFFFFF",
+        "scroll": "rgba(0,0,0,0.16)", "canvas": "#FBFBFE",
+        "ink": "#2A2A34", "close_hover": "rgba(198,40,40,0.16)",
+    },
+}
+
+_CHECK_SVG = ("<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'>"
+              "<path d='M2.2 6.4 4.8 9 9.8 3.4' fill='none' stroke='{c}' stroke-width='1.9' "
+              "stroke-linecap='round' stroke-linejoin='round'/></svg>")
+_DOT_SVG = ("<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'>"
+            "<circle cx='6' cy='6' r='3' fill='{c}'/></svg>")
+_CHEV_DOWN = ("<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'>"
+              "<path d='M3 4.6 6 7.6 9 4.6' fill='none' stroke='{c}' stroke-width='1.6' "
+              "stroke-linecap='round' stroke-linejoin='round'/></svg>")
+_CHEV_UP = ("<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'>"
+            "<path d='M2 6.4 5 3.4 8 6.4' fill='none' stroke='{c}' stroke-width='1.5' "
+            "stroke-linecap='round' stroke-linejoin='round'/></svg>")
+
+
+def _svg_uri(svg):
+    return "url(\"data:image/svg+xml;utf8," + svg.replace("#", "%23") + "\")"
+
+
+_QSS_UNIFIED_TMPL = Template("""
+/* ═══════════════════════════════════════════════════════
+   统一覆盖层：控件状态 / 弹窗 / 菜单 / 输入 / 焦点
+   ═══════════════════════════════════════════════════════ */
+QLabel { color: $text; font-size: 13px; }
+#TitleLabel { color: $text; font-size: 13px; font-weight: 600; }
+#DisplayTitle { color: $text; font-size: 18px; font-weight: 600; }
+#SectionLabel { color: $text2; font-size: 12px; font-weight: 600; }
+#SecondaryLabel { color: $text2; font-size: 12px; }
+#HintLabel { color: $text3; font-size: 12px; }
+#InfoLabel { color: $text2; font-size: 12px; }
+#StatusLabel { color: $text2; font-size: 12px; }
+
+/* 按钮：默认即次按钮，所有弹窗按钮自动进入同一体系 */
+QPushButton {
+    min-height: 30px; padding: 6px 16px; font-size: 13px;
+    color: $text; background: $panel; border: 1px solid $border;
+    border-radius: 8px;
+}
+QPushButton:hover { background: $hover; border-color: $border_strong; }
+QPushButton:pressed { background: $press; }
+QPushButton:focus { border-color: $accent; }
+QPushButton:disabled { color: $text3; background: transparent; border-color: $border; }
+
+#TopBtn {
+    min-height: 30px; padding: 6px 14px; font-size: 13px;
+    color: $text; background: $panel; border: 1px solid $border; border-radius: 8px;
+}
+#TopBtn:hover { background: $hover; border-color: $border_strong; }
+#TopBtn:checked { background: $accent_soft; color: $accent_text; border-color: $accent; }
+#TopBtnPrimary {
+    min-height: 30px; padding: 7px 20px; font-size: 13px; font-weight: 600;
+    color: #FFFFFF; background: $accent; border: 1px solid transparent; border-radius: 8px;
+}
+#TopBtnPrimary:hover { background: $accent_hover; }
+#TopBtnPrimary:pressed { background: $accent_press; }
+#TopBtnPrimary:disabled { background: $panel; color: $text3; border-color: $border; }
+
+#SideBtn {
+    text-align: left; padding: 9px 14px; font-size: 13px; font-weight: 500;
+    color: $text2; background: transparent; border: 1px solid transparent;
+    border-radius: 8px; margin: 2px 6px;
+}
+#SideBtn:hover { background: $hover; color: $text; }
+#SideBtn:checked { background: $accent_soft; color: $accent_text; font-weight: 600; }
+#SideBtn:focus { border-color: $accent; }
+#SideBtn:disabled { color: $text3; }
+
+#WinBtn {
+    min-width: 42px; max-width: 42px; min-height: 30px; max-height: 30px;
+    padding: 0; background: transparent; border: none; border-radius: 8px;
+}
+#WinBtn:hover { background: $hover; }
+#WinBtn:pressed { background: $press; }
+#WinBtnClose { min-width: 42px; max-width: 42px; min-height: 30px; max-height: 30px;
+    padding: 0; background: transparent; border: none; border-radius: 8px; }
+#WinBtnClose:hover { background: $close_hover; }
+
+/* 输入控件 */
+QLineEdit, QSpinBox, QComboBox {
+    min-height: 30px; padding: 4px 10px; font-size: 13px;
+    color: $text; background: $input_bg; border: 1px solid $input_border; border-radius: 8px;
+    selection-background-color: $accent; selection-color: #FFFFFF;
+}
+QLineEdit:hover, QSpinBox:hover, QComboBox:hover { border-color: $border_strong; }
+QLineEdit:focus, QSpinBox:focus, QComboBox:focus { border-color: $accent; }
+QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled { color: $text3; background: transparent; }
+QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: center right;
+    width: 24px; border: none; }
+QComboBox::down-arrow { image: $chev; width: 12px; height: 12px; }
+QComboBox QAbstractItemView {
+    background: $menu_bg; color: $text; border: 1px solid $border;
+    border-radius: 8px; padding: 4px; outline: none;
+    selection-background-color: $accent_soft; selection-color: $accent_text;
+}
+QSpinBox::up-button, QSpinBox::down-button {
+    width: 18px; border: none; background: transparent; border-radius: 4px;
+}
+QSpinBox::up-button:hover, QSpinBox::down-button:hover { background: $hover; }
+QSpinBox::up-arrow { image: $chev_up; width: 9px; height: 9px; }
+QSpinBox::down-arrow { image: $chev; width: 9px; height: 9px; }
+
+/* 勾选 / 单选：补上对勾与圆点图形 */
+QCheckBox, QRadioButton { spacing: 8px; font-size: 13px; color: $text; }
+QCheckBox::indicator, QRadioButton::indicator {
+    width: 16px; height: 16px; border: 1px solid $border_strong;
+    background: $input_bg;
+}
+QCheckBox::indicator { border-radius: 4px; }
+QRadioButton::indicator { border-radius: 8px; }
+QCheckBox::indicator:hover, QRadioButton::indicator:hover { border-color: $accent; }
+QCheckBox::indicator:checked { background: $accent; border-color: $accent; image: $check; }
+QRadioButton::indicator:checked { background: $input_bg; border-color: $accent; image: $dot; }
+QCheckBox:disabled, QRadioButton:disabled { color: $text3; }
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {
+    border-color: $border; background: transparent;
+}
+
+/* 滑块 */
+QSlider::groove:horizontal { height: 4px; background: $input_border; border-radius: 2px; }
+QSlider::sub-page:horizontal { background: $accent; border-radius: 2px; }
+QSlider::handle:horizontal {
+    width: 14px; height: 14px; margin: -6px 0; border-radius: 7px;
+    background: #FFFFFF; border: 2px solid $accent;
+}
+QSlider::handle:horizontal:hover { border-color: $accent_hover; }
+QSlider::sub-page:horizontal:disabled { background: $text3; }
+QSlider::handle:horizontal:disabled { border-color: $text3; }
+
+/* 列表 */
+QListWidget, QAbstractItemView {
+    background: $panel2; border: 1px solid $border; border-radius: 10px;
+    outline: none; selection-background-color: $accent_soft; selection-color: $accent_text;
+}
+QListWidget::item { padding: 6px 10px; border-radius: 6px; color: $text; }
+QListWidget::item:hover { background: $hover; }
+QListWidget::item:selected { background: $accent_soft; color: $accent_text; }
+#FileList::item:selected { background: $accent_soft; color: $accent_text; }
+
+/* 分组 / 折叠面板 */
+QGroupBox {
+    background: $panel; border: 1px solid $border; border-radius: 12px;
+    margin-top: 14px; padding: 14px 14px 12px 14px;
+    font-size: 12px; font-weight: 600; color: $text2;
+}
+QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 6px; color: $text2; }
+QGroupBox:disabled { color: $text3; }
+#CollapsibleBtn {
+    text-align: left; padding: 10px 12px; font-size: 13px; font-weight: 600;
+    color: $text; background: $panel; border: 1px solid $border; border-radius: 10px;
+}
+#CollapsibleBtn:hover { background: $hover; }
+#CollapsibleBtn:checked { color: $accent_text; border-color: $accent; background: $accent_soft; }
+
+/* 日志 / 文本 */
+QTextEdit, QPlainTextEdit {
+    background: $panel2; color: $text2; border: 1px solid $border; border-radius: 8px;
+    font-family: "Cascadia Code", Consolas, monospace; font-size: 12px;
+    selection-background-color: $accent; selection-color: #FFFFFF;
+}
+QTextEdit:focus { border-color: $accent; }
+
+/* 滚动条 */
+QScrollBar:vertical { width: 8px; background: transparent; margin: 2px; }
+QScrollBar::handle:vertical { background: $scroll; border-radius: 4px; min-height: 28px; }
+QScrollBar::handle:vertical:hover { background: $border_strong; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar:horizontal { height: 8px; background: transparent; margin: 2px; }
+QScrollBar::handle:horizontal { background: $scroll; border-radius: 4px; min-width: 28px; }
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
+
+/* 菜单 / 提示 */
+QMenu {
+    background: $menu_bg; border: 1px solid $border; border-radius: 12px; padding: 6px;
+}
+QMenu::item { padding: 7px 22px 7px 14px; border-radius: 6px; color: $text; font-size: 13px; }
+QMenu::item:selected { background: $accent_soft; color: $accent_text; }
+QMenu::item:disabled { color: $text3; }
+QMenu::separator { height: 1px; background: $border; margin: 6px 10px; }
+QMenu::icon { padding-left: 10px; }
+QToolTip {
+    background: $tooltip_bg; color: $text; border: 1px solid $border;
+    border-radius: 6px; padding: 6px 8px; font-size: 12px;
+}
+
+/* 弹窗统一：对话框、消息框、按钮盒 */
+QDialog, QMessageBox, QInputDialog, QColorDialog, QFileDialog { background: $bg; }
+QDialog QLabel, QMessageBox QLabel { color: $text; font-size: 13px; }
+QDialogButtonBox QPushButton { min-width: 84px; }
+QDialogButtonBox QPushButton:default { background: $accent; color: #FFFFFF; border-color: transparent; }
+QDialogButtonBox QPushButton:default:hover { background: $accent_hover; }
+
+/* 其他 */
+QProgressBar {
+    min-height: 8px; max-height: 8px; border: none; border-radius: 4px;
+    background: $input_bg; text-align: center; color: transparent;
+}
+QProgressBar::chunk { border-radius: 4px;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 $accent, stop:1 $success); }
+QSplitter::handle { background: $border; width: 1px; height: 1px; }
+QStatusBar { background: transparent; border-top: 1px solid $border; }
+QStatusBar QLabel { color: $text2; font-size: 12px; }
+QScrollArea { background: transparent; border: none; }
+QScrollArea > QWidget > QWidget { background: transparent; }
+QTabWidget::pane { border: 1px solid $border; border-radius: 10px; }
+QTabBar::tab { padding: 7px 14px; color: $text2; border-radius: 8px; }
+QTabBar::tab:selected { background: $accent_soft; color: $accent_text; }
+""")
+
+
+def _qss_unified(theme):
+    t = dict(TOKENS[theme])
+    t["check"] = _svg_uri(_CHECK_SVG.format(c="#FFFFFF"))
+    t["dot"] = _svg_uri(_DOT_SVG.format(c=t["accent"]))
+    t["chev"] = _svg_uri(_CHEV_DOWN.format(c=t["ink"]))
+    t["chev_up"] = _svg_uri(_CHEV_UP.format(c=t["ink"]))
+    return _QSS_UNIFIED_TMPL.substitute(t)
+
+
+# ═══════════════════════════════════════════════════════════
+# 图标：统一 1.5px 线性 SVG，随主题着色，替代 Unicode 字符
+# ═══════════════════════════════════════════════════════════
+_ICON_PATHS = {
+    "browse": "<path d='M1.8 8S4.2 3.8 8 3.8 14.2 8 14.2 8 11.8 12.2 8 12.2 1.8 8 1.8 8Z'/><circle cx='8' cy='8' r='2.1'/>",
+    "collage": "<rect x='2.2' y='2.2' width='4.6' height='4.6' rx='1'/><rect x='9.2' y='2.2' width='4.6' height='4.6' rx='1'/><rect x='2.2' y='9.2' width='4.6' height='4.6' rx='1'/><rect x='9.2' y='9.2' width='4.6' height='4.6' rx='1'/>",
+    "compress": "<path d='M8 2.4v3.4M8 10.2v3.4M2.4 8h3.4M10.2 8h3.4M5.4 5 8 2.4 10.6 5M5.4 11 8 13.6 10.6 11M5 5.4 2.4 8 5 10.6M11 5.4 13.6 8 11 10.6'/>",
+    "edit": "<path d='M3 13l.9-3.1 6.7-6.7 2.2 2.2-6.7 6.7L3 13Z'/><path d='M9.8 4.1l2.1 2.1'/>",
+    "batch": "<path d='M3 4h10M3 8h10M3 12h6'/>",
+    "about": "<circle cx='8' cy='8' r='6'/><path d='M8 7.2v4M8 5h.01'/>",
+    "help": "<circle cx='8' cy='8' r='6'/><path d='M6.3 6.2a1.7 1.7 0 1 1 2.4 1.6c-.5.3-.7.6-.7 1.1M8 11.2h.01'/>",
+    "sun": "<circle cx='8' cy='8' r='2.6'/><path d='M8 1.6v1.4M8 13v1.4M1.6 8h1.4M13 8h1.4M3.5 3.5l1 1M11.5 11.5l1 1M12.5 3.5l-1 1M4.5 11.5l-1 1'/>",
+    "moon": "<path d='M11.6 3.2a5.2 5.2 0 1 0 1.2 7.4 5.8 5.8 0 0 1-1.2-7.4Z'/>",
+    "min": "<path d='M3.2 8h9.6'/>",
+    "max": "<rect x='3.4' y='3.4' width='9.2' height='9.2' rx='1.4'/>",
+    "restore": "<rect x='3.2' y='5.2' width='7.6' height='7.6' rx='1.3'/><path d='M5.4 3.2h7.4v7.4'/>",
+    "close": "<path d='M3.6 3.6l8.8 8.8M12.4 3.6l-8.8 8.8'/>",
+    "folder": "<path d='M2 4.2h4l1.2 1.5H14v7.1H2V4.2Z'/>",
+    "up": "<path d='M8 12.6V4M4.6 7.4 8 4l3.4 3.4'/>",
+    "down": "<path d='M8 3.4V12M4.6 8.6 8 12l3.4-3.4'/>",
+    "image": "<rect x='2.4' y='3.4' width='11.2' height='9.2' rx='1.4'/><path d='M2.6 10.6 5.6 7.6l2.4 2.4 1.9-1.9 3.4 3.4'/><circle cx='6' cy='6' r='.9'/>",
+}
+
+
+def _svg_icon(name, color="#FFFFFF", size=16):
+    """按主题色渲染单色 SVG 图标；无 QtSvg 时返回空图标（不阻断）"""
+    path = _ICON_PATHS.get(name, "")
+    if not path or QSvgRenderer is None:
+        return QIcon()
+    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' width='{size}' height='{size}' "
+           f"viewBox='0 0 16 16' fill='none' stroke='{color}' stroke-width='1.5' "
+           f"stroke-linecap='round' stroke-linejoin='round'>{path}</svg>")
+    renderer = QSvgRenderer(QByteArray(svg.encode("utf-8")))
+    pm = QPixmap(size * 2, size * 2)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing, True)
+    renderer.render(p)
+    p.end()
+    pm.setDevicePixelRatio(2.0)
+    return QIcon(pm)
+
+
+def _style_menu(menu):
+    """让圆角菜单真正透明，避免 Windows 上四角露出直角底"""
+    menu.setAttribute(Qt.WA_TranslucentBackground, True)
+    menu.setWindowFlag(Qt.NoDropShadowWindowHint, False)
 
 QSS_DARK = """
 /* ═══════════════════════════════════════════════════════
@@ -705,7 +1003,7 @@ QComboBox QAbstractItemView {
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 10px; padding: 4px;
     selection-background-color: rgba(111, 111, 255, 0.15);
-    selection-text-color: #8B8BFF; color: rgba(255, 255, 255, 0.85);
+    selection-color: #8B8BFF; color: rgba(255, 255, 255, 0.85);
 }
 
 /* ── 进度条 ── */
@@ -1007,7 +1305,7 @@ QComboBox QAbstractItemView {
     border: 1px solid rgba(0, 0, 0, 0.14);
     border-radius: 10px; padding: 4px;
     selection-background-color: rgba(111, 111, 255, 0.12);
-    selection-text-color: #5B5BFF; color: #1A1A1A;
+    selection-color: #5B5BFF; color: #1A1A1A;
 }
 
 /* ── 进度条 ── */
@@ -1129,6 +1427,28 @@ def _is_image_file(path):
 def _file_filter(write=False):
     exts = SUPPORTED_WRITE if write else SUPPORTED_READ
     return "图片 (" + " ".join("*" + e for e in exts) + ")"
+
+
+def _last_dir():
+    """上次使用的目录，供各页面对话框统一起点"""
+    try:
+        d = QSettings(APP_ORG, APP_NAME).value("last_dir", "") or ""
+    except Exception:
+        d = ""
+    return d if d and os.path.isdir(d) else ""
+
+
+def _remember_last_dir(path):
+    """记录最近使用的目录（图片取所在目录），供下次对话框定位"""
+    if not path:
+        return
+    d = path if os.path.isdir(path) else os.path.dirname(os.path.abspath(path))
+    if not d or not os.path.isdir(d):
+        return
+    try:
+        QSettings(APP_ORG, APP_NAME).setValue("last_dir", d)
+    except Exception:
+        log.warning("记录最近目录失败", exc_info=True)
 
 
 def _fmt_size(n):
@@ -1336,7 +1656,10 @@ def _print_image(parent, path):
     """统一打印：优先 QPrinter 打印对话框，缺失时退回系统打印动词"""
     if QPrinter is None or QPrintDialog is None:
         try:
-            os.startfile(path, "print")
+            starter = getattr(os, "startfile", None)
+            if starter is None:
+                raise OSError("当前系统不支持打印动词")
+            starter(path, "print")
         except Exception as e:
             _error(parent, "打印失败", e, "当前系统不支持打印")
         return
@@ -1610,13 +1933,14 @@ class ViewerPage(QWidget):
         self._movie = None
         self._preview_pm = None
         self._grid = False
+        self._last_filter = ""
         self._thumb_signals = _ThumbSignals()
         self._thumb_signals.ready.connect(self._on_thumb_ready)
         self._thumb_signals.failed.connect(self._on_thumb_failed)
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(4)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(16, 14, 16, 14)
+        lay.setContentsMargins(20, 18, 20, 18)
         lay.setSpacing(12)
 
         # 顶部按钮栏
@@ -1636,11 +1960,32 @@ class ViewerPage(QWidget):
         lay.addLayout(top)
         self.b_prev, self.b_next, self.b_copy, self.b_print = b3, b4, b5, b_print
 
-        # 当前路径（面包屑）
+        # 当前路径（面包屑）+ 排序 / 筛选 / 最近
+        nav_row = QHBoxLayout(); nav_row.setSpacing(8)
         self.path_label = QLabel("未选择文件夹")
         self.path_label.setObjectName("SecondaryLabel")
         self.path_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        lay.addWidget(self.path_label)
+        nav_row.addWidget(self.path_label, 1)
+        self.sort_combo = QComboBox()
+        self.sort_combo.addItems(["按名称", "按时间", "按大小"])
+        self.sort_combo.setMaximumWidth(110)
+        self.sort_combo.currentIndexChanged.connect(self._resort)
+        nav_row.addWidget(self.sort_combo)
+        self.filter_edit = QLineEdit()
+        self.filter_edit.setPlaceholderText("筛选文件名")
+        self.filter_edit.setMaximumWidth(160)
+        self.filter_edit.setClearButtonEnabled(True)
+        self.filter_edit.textChanged.connect(self._apply_filter)
+        nav_row.addWidget(self.filter_edit)
+        self.recent_btn = QToolButton()
+        self.recent_btn.setText("最近")
+        self.recent_btn.setObjectName("TopBtn")
+        self.recent_btn.setPopupMode(QToolButton.InstantPopup)
+        self.recent_menu = QMenu(self.recent_btn)
+        _style_menu(self.recent_menu)
+        self.recent_btn.setMenu(self.recent_menu)
+        nav_row.addWidget(self.recent_btn)
+        lay.addLayout(nav_row)
 
         # 主体：左列表 + 右预览
         body = QHBoxLayout(); body.setSpacing(12)
@@ -1774,18 +2119,20 @@ class ViewerPage(QWidget):
                 imgs.append(n)
         parent = os.path.dirname(os.path.normpath(d))
         if parent and parent != os.path.normpath(d):
-            it = QListWidgetItem("⬆ 返回上级")
+            it = QListWidgetItem("返回上级")
             it.setData(Qt.UserRole, parent)
             it.setData(Qt.UserRole + 1, "up")
+            it.setIcon(_svg_icon("up", TOKENS[self.app._current_theme]["text2"]))
             self.file_list.addItem(it)
         for n in dirs:
             fp = os.path.join(d, n)
-            it = QListWidgetItem("📁 " + n)
+            it = QListWidgetItem(n)
             it.setData(Qt.UserRole, fp)
             it.setData(Qt.UserRole + 1, "dir")
+            it.setIcon(_svg_icon("folder", TOKENS[self.app._current_theme]["text2"]))
             self.file_list.addItem(it)
         icon_size = 110 if self._grid else 22
-        for n in imgs:
+        for n in self._sort_names(imgs, d):
             fp = os.path.join(d, n)
             it = QListWidgetItem(n)
             it.setData(Qt.UserRole, fp)
@@ -1805,7 +2152,100 @@ class ViewerPage(QWidget):
             self.preview.clear("该文件夹中没有图片")
             self.info_label.setText("—")
         self._update_actions()
+        self._remember_dir(d)
+        self._refresh_recent()
+        self._apply_filter(self.filter_edit.text())
         return len(imgs)
+
+    def _sort_names(self, names, folder):
+        """按当前排序方式排列文件名：0 名称 / 1 时间 / 2 大小"""
+        mode = self.sort_combo.currentIndex() if hasattr(self, "sort_combo") else 0
+        if mode == 0:
+            return sorted(names, key=_natural_key)
+        key_fn = os.path.getmtime if mode == 1 else os.path.getsize
+
+        def _key(n):
+            try:
+                return key_fn(os.path.join(folder, n))
+            except OSError:
+                return 0
+        return sorted(names, key=_key, reverse=True)
+
+    def _resort(self, *args):
+        """切换排序后重新加载当前目录，保留当前选中项"""
+        if not self.current_folder:
+            return
+        cur = self.file_list.currentItem()
+        sel = cur.data(Qt.UserRole) if cur is not None else None
+        self._fill_folder(self.current_folder, select=sel)
+
+    def _apply_filter(self, text):
+        """文件名筛选：只隐藏图片项，文件夹与返回上级始终可见"""
+        kw = (text or "").strip().lower()
+        was_active = bool(self._last_filter)
+        self._last_filter = kw
+        for path, item in self._items.items():
+            item.setHidden(bool(kw) and kw not in os.path.basename(path).lower())
+        if kw:
+            visible = sum(1 for i in self._items.values() if not i.isHidden())
+            self.info_label.setText(f"筛选「{text.strip()}」：{visible} / {len(self._items)} 张")
+        elif was_active:
+            cur = self.file_list.currentItem()
+            if cur is not None:
+                self.show_image(cur, None)
+
+    def _remember_dir(self, d):
+        """记录最近打开的目录（最多 8 条），用于「最近」下拉"""
+        if not d or not os.path.isdir(d):
+            return
+        try:
+            s = QSettings(APP_ORG, APP_NAME)
+            dirs = s.value("recent_dirs", []) or []
+            if isinstance(dirs, str):
+                dirs = [dirs]
+            dirs = [x for x in dirs if x and os.path.isdir(x) and x != d]
+            dirs.insert(0, d)
+            s.setValue("recent_dirs", dirs[:8])
+            s.setValue("last_dir", d)
+        except Exception:
+            log.warning("记录最近目录失败", exc_info=True)
+
+    def _refresh_recent(self):
+        """重建「最近」菜单"""
+        self.recent_menu.clear()
+        try:
+            s = QSettings(APP_ORG, APP_NAME)
+            dirs = s.value("recent_dirs", []) or []
+            if isinstance(dirs, str):
+                dirs = [dirs]
+        except Exception:
+            dirs = []
+        dirs = [d for d in dirs if d and os.path.isdir(d)]
+        if not dirs:
+            act = QAction("暂无最近目录", self)
+            act.setEnabled(False)
+            self.recent_menu.addAction(act)
+            return
+        for d in dirs[:8]:
+            act = QAction(d, self)
+            act.triggered.connect(lambda _=False, path=d: self._open_recent(path))
+            self.recent_menu.addAction(act)
+        self.recent_menu.addSeparator()
+        act_clear = QAction("清空最近记录", self)
+        act_clear.triggered.connect(self._clear_recent)
+        self.recent_menu.addAction(act_clear)
+
+    def _open_recent(self, d):
+        n = self._fill_folder(d)
+        self.app.set_status(f"已打开：{d}，共 {n} 张图片")
+
+    def _clear_recent(self):
+        try:
+            QSettings(APP_ORG, APP_NAME).setValue("recent_dirs", [])
+        except Exception:
+            log.warning("清空最近目录失败", exc_info=True)
+        self._refresh_recent()
+        self.app.set_status("已清空最近目录")
 
     def _update_actions(self):
         cur = self.file_list.currentItem()
@@ -1860,7 +2300,6 @@ class ViewerPage(QWidget):
             if movie.isValid():
                 self.preview.set_movie(movie)
                 self.info_label.setText(f"{os.path.basename(path)}  ·  GIF 动图")
-                self.app.set_status(f"查看：{os.path.basename(path)}")
                 return
         reader = QImageReader(path)
         reader.setAutoTransform(True)
@@ -1878,7 +2317,6 @@ class ViewerPage(QWidget):
             size = 0
         self.info_label.setText(
             f"{os.path.basename(path)}  ·  {pm.width()}×{pm.height()}  ·  {_fmt_size(size)}")
-        self.app.set_status(f"查看：{os.path.basename(path)}")
 
     def _step_image(self, delta):
         """上/下一张：只在图片项之间移动，跳过文件夹"""
@@ -1921,6 +2359,7 @@ class ViewerPage(QWidget):
         kind = item.data(Qt.UserRole + 1)
         if kind in ("dir", "up"):
             menu = QMenu(self)
+            _style_menu(menu)
             act_enter = QAction("进入文件夹", self)
             act_copy_dir = QAction("复制路径", self)
             menu.addAction(act_enter)
@@ -1935,6 +2374,7 @@ class ViewerPage(QWidget):
                 self.app.set_status("已复制路径到剪贴板")
             return
         menu = QMenu(self)
+        _style_menu(menu)
         # 第一组：管理操作
         act_rename = QAction("重命名", self)
         act_delete = QAction("删除", self)
@@ -1961,11 +2401,13 @@ class ViewerPage(QWidget):
         act = menu.exec(self.file_list.mapToGlobal(pos))
         path = item.data(Qt.UserRole)
         if act == act_edit:
-            self.app.stack.widget(3)._load(path)
+            ep = self.app.page("EditPage")
+            if ep is not None:
+                ep._load(path)
             self.app.switch_page(3)
         elif act == act_compress:
-            cpage = self.app.stack.widget(2)
-            if path not in cpage.files:
+            cpage = self.app.page("CompressPage")
+            if cpage is not None and path not in cpage.files:
                 cpage.files.append(path)
                 it = QListWidgetItem(os.path.basename(path))
                 it.setData(Qt.UserRole, path)
@@ -1973,28 +2415,24 @@ class ViewerPage(QWidget):
                 cpage._update_size()
             self.app.switch_page(2)
         elif act == act_collage:
-            cpage = self.app.stack.widget(1)
-            it = QListWidgetItem(os.path.basename(path))
-            it.setData(Qt.UserRole, path)
-            cpage.img_list.addItem(it)
+            cpage = self.app.page("CollagePage")
+            if cpage is not None:
+                it = QListWidgetItem(os.path.basename(path))
+                it.setData(Qt.UserRole, path)
+                cpage.img_list.addItem(it)
             self.app.switch_page(1)
         elif act == act_batch:
-            bpage = self.app.stack.widget(4)
-            if not bpage.src_edit.text():
+            bpage = self.app.page("BatchPage")
+            if bpage is not None and not bpage.src_edit.text():
                 bpage.src_edit.setText(os.path.dirname(path))
             self.app.switch_page(4)
         elif act == act_print:
-            try:
-                os.startfile(path, "print")
-                self.app.set_status(f"正在打印: {os.path.basename(path)}")
-            except Exception as e:
-                QMessageBox.warning(self, "打印", f"打印失败: {e}")
+            _print_image(self, path)
         elif act == act_copy:
             QApplication.clipboard().setText(path)
             self.app.set_status("已复制路径")
         elif act == act_open_folder:
-            folder = os.path.dirname(path)
-            os.startfile(folder)
+            QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(path)))
         elif act == act_rename:
             self._rename_item(item)
         elif act == act_delete:
@@ -2111,11 +2549,15 @@ class CollagePage(QWidget):
 
         # 列表按钮
         btn_row = QHBoxLayout(); btn_row.setSpacing(8)
-        self.b_add = QPushButton("+ 添加"); self.b_add.setObjectName("TopBtn")
-        self.b_up = QPushButton("↑ 上移"); self.b_up.setObjectName("TopBtn")
-        self.b_down = QPushButton("↓ 下移"); self.b_down.setObjectName("TopBtn")
-        self.b_del = QPushButton("✕ 移除"); self.b_del.setObjectName("TopBtn")
+        self.b_add = QPushButton("添加"); self.b_add.setObjectName("TopBtn")
+        self.b_up = QPushButton("上移"); self.b_up.setObjectName("TopBtn")
+        self.b_down = QPushButton("下移"); self.b_down.setObjectName("TopBtn")
+        self.b_del = QPushButton("移除"); self.b_del.setObjectName("TopBtn")
         self.b_clear = QPushButton("清空"); self.b_clear.setObjectName("TopBtn")
+        ink = TOKENS[self.app._current_theme]["text2"]
+        self.b_up.setIcon(_svg_icon("up", ink))
+        self.b_down.setIcon(_svg_icon("down", ink))
+        self._page_icons = [(self.b_up, "up"), (self.b_down, "down")]
         for b in (self.b_add, self.b_up, self.b_down, self.b_del, self.b_clear):
             btn_row.addWidget(b)
         left.addLayout(btn_row)
@@ -2186,6 +2628,27 @@ class CollagePage(QWidget):
         self.img_list.model().rowsMoved.connect(self._sync_order_from_list)
         self.img_list.currentRowChanged.connect(lambda _: self._update_buttons())
         self._update_buttons()
+        self.load_settings()
+
+    def load_settings(self):
+        s = QSettings(APP_ORG, APP_NAME)
+        try:
+            self.spacing_slider.setValue(int(s.value("collage/spacing", 8)))
+            self.radius_slider.setValue(int(s.value("collage/radius", 0)))
+            self.quality_slider.setValue(int(s.value("collage/quality", 95)))
+            bg = str(s.value("collage/bg", self.bg_color))
+            if re.fullmatch(r"#[0-9A-Fa-f]{6}", bg):
+                self.bg_color = bg
+                self._update_bg_btn()
+        except (TypeError, ValueError):
+            log.warning("恢复拼图参数失败", exc_info=True)
+
+    def save_settings(self):
+        s = QSettings(APP_ORG, APP_NAME)
+        s.setValue("collage/spacing", self.spacing_slider.value())
+        s.setValue("collage/radius", self.radius_slider.value())
+        s.setValue("collage/quality", self.quality_slider.value())
+        s.setValue("collage/bg", self.bg_color)
 
     def _sync_order_from_list(self, *args):
         """拖拽排序后把列表顺序同步回内存数组"""
@@ -2233,7 +2696,7 @@ class CollagePage(QWidget):
         self.app.set_status(f"当前布局需要 {len(cells)} 张，已添加 {len(self.images)} 张")
 
     def _add_images(self):
-        files, _ = QFileDialog.getOpenFileNames(self, "选择图片", "", _file_filter())
+        files, _ = QFileDialog.getOpenFileNames(self, "选择图片", _last_dir(), _file_filter())
         self.add_paths(files)
 
     def add_paths(self, files):
@@ -2256,6 +2719,7 @@ class CollagePage(QWidget):
             it.setData(Qt.UserRole, f)
             self.img_list.addItem(it)
             added += 1
+            _remember_last_dir(f)
         if added:
             self._on_layout_change(self.layout_var)
             self._update_count()
@@ -2370,7 +2834,7 @@ class CollagePage(QWidget):
             QMessageBox.warning(self, "提示", "请先生成拼图")
             return
         path, _ = QFileDialog.getSaveFileName(self, "导出拼图", "collage.png",
-                                              "PNG (*.png);;JPEG (*.jpg *.jpeg);;WebP (*.webp)")
+                                              "PNG (*.png);;JPEG (*.jpg *.jpeg);;WebP (*.webp);;BMP (*.bmp)")
         if not path:
             return
         if not os.path.splitext(path)[1]:
@@ -2451,9 +2915,9 @@ class CompressPage(QWidget):
         self.file_list = QListWidget(); self.file_list.setObjectName("FileList")
         glay.addWidget(self.file_list, stretch=1)
         btn_row = QHBoxLayout(); btn_row.setSpacing(8)
-        self.b_add = QPushButton("+ 添加文件"); self.b_add.setObjectName("TopBtn")
-        self.b_folder = QPushButton("+ 添加文件夹"); self.b_folder.setObjectName("TopBtn")
-        self.b_rm = QPushButton("✕ 移除"); self.b_rm.setObjectName("TopBtn")
+        self.b_add = QPushButton("添加文件"); self.b_add.setObjectName("TopBtn")
+        self.b_folder = QPushButton("添加文件夹"); self.b_folder.setObjectName("TopBtn")
+        self.b_rm = QPushButton("移除"); self.b_rm.setObjectName("TopBtn")
         self.b_clr = QPushButton("清空"); self.b_clr.setObjectName("TopBtn")
         for b in (self.b_add, self.b_folder, self.b_rm, self.b_clr):
             btn_row.addWidget(b)
@@ -2566,9 +3030,33 @@ class CompressPage(QWidget):
         self.quality_slider.valueChanged.connect(lambda _: self._schedule_estimate())
         self.resize_cb.toggled.connect(lambda _: self._schedule_estimate())
         self.max_dim.valueChanged.connect(lambda _: self._schedule_estimate())
+        self.load_settings()
+
+    def load_settings(self):
+        """恢复上次的压缩参数，避免每次重设"""
+        s = QSettings(APP_ORG, APP_NAME)
+        try:
+            self.quality_slider.setValue(int(s.value("compress/quality", 85)))
+            idx = int(s.value("compress/fmt", 0))
+            self.fmt_combo.setCurrentIndex(max(0, min(self.fmt_combo.count() - 1, idx)))
+            self.suffix_edit.setText(str(s.value("compress/suffix", "_compressed")))
+            self.resize_cb.setChecked(str(s.value("compress/resize", "false")).lower() == "true")
+            self.max_dim.setValue(int(s.value("compress/max_dim", 1920)))
+            self.del_cb.setChecked(str(s.value("compress/del_orig", "false")).lower() == "true")
+        except (TypeError, ValueError):
+            log.warning("恢复压缩参数失败", exc_info=True)
+
+    def save_settings(self):
+        s = QSettings(APP_ORG, APP_NAME)
+        s.setValue("compress/quality", self.quality_slider.value())
+        s.setValue("compress/fmt", self.fmt_combo.currentIndex())
+        s.setValue("compress/suffix", self.suffix_edit.text())
+        s.setValue("compress/resize", self.resize_cb.isChecked())
+        s.setValue("compress/max_dim", self.max_dim.value())
+        s.setValue("compress/del_orig", self.del_cb.isChecked())
 
     def _add_files(self):
-        files, _ = QFileDialog.getOpenFileNames(self, "选择图片", "", _file_filter())
+        files, _ = QFileDialog.getOpenFileNames(self, "选择图片", _last_dir(), _file_filter())
         added = 0
         for f in files:
             if not _is_image_file(f) or not os.path.isfile(f):
@@ -2585,12 +3073,14 @@ class CompressPage(QWidget):
             self.file_list.addItem(it)
             added += 1
         if added:
+            _remember_last_dir(self.files[-1])
             self._update_size()
 
     def _add_folder(self):
-        d = QFileDialog.getExistingDirectory(self, "选择文件夹")
+        d = QFileDialog.getExistingDirectory(self, "选择文件夹", _last_dir())
         if not d:
             return
+        _remember_last_dir(d)
         count = 0
         for root_dir, _, fns in os.walk(d):
             for fn in sorted(fns, key=_natural_key):
@@ -2868,7 +3358,7 @@ class CanvasLabel(QLabel):
         super().__init__()
         self.page = page
         self.setAlignment(Qt.AlignCenter)
-        self.setMinimumSize(500, 400)
+        self.setMinimumSize(360, 280)
         self.setObjectName("CanvasLabel")
         self.dragging = False
         self.start_pos = None
@@ -3009,24 +3499,28 @@ class CollapsibleGroupBox(QWidget):
     """可折叠的分组框"""
     def __init__(self, title, parent=None):
         super().__init__(parent)
+        self._title = title
         lay = QVBoxLayout(self); lay.setContentsMargins(0,0,0,0); lay.setSpacing(0)
         self.btn = QPushButton("▼ " + title)
         self.btn.setObjectName("CollapsibleBtn")
+        self.btn.setCheckable(True)
         self.btn.clicked.connect(self.toggle)
         lay.addWidget(self.btn)
         self.content = QWidget()
         self.content.setObjectName("CollapsibleContent")
-        self.content_lay = QVBoxLayout(self.content); self.content_lay.setContentsMargins(8,8,8,8); self.content_lay.setSpacing(6)
+        self.content_lay = QVBoxLayout(self.content); self.content_lay.setContentsMargins(0,8,0,4); self.content_lay.setSpacing(6)
         lay.addWidget(self.content)
         self._collapsed = False
+        self.btn.setChecked(True)
 
     def toggle(self):
-        self._collapsed = not self._collapsed
-        self.content.setVisible(not self._collapsed)
-        self.btn.setText(("▼ " if not self._collapsed else "▶ ") + self.btn.text()[2:])
+        self.set_collapsed(not self._collapsed)
 
-    def layout(self):
-        return self.content_lay
+    def set_collapsed(self, collapsed):
+        self._collapsed = bool(collapsed)
+        self.content.setVisible(not self._collapsed)
+        self.btn.setChecked(not self._collapsed)
+        self.btn.setText(("▶ " if self._collapsed else "▼ ") + self._title)
 
     def addWidget(self, w):
         self.content_lay.addWidget(w)
@@ -3054,8 +3548,9 @@ class EditPage(QWidget):
         self._wm_drag = None
         self._wm_drag_timer = None
         self.twm_color = "#FFFFFF"
-        # 证件照换背景：默认标准蓝
-        self.id_bg_color = "#438EDB"
+        # 证件照换背景：默认标准蓝，上次选择优先
+        saved_bg = str(QSettings(APP_ORG, APP_NAME).value("edit/id_bg", ""))
+        self.id_bg_color = saved_bg if re.fullmatch(r"#[0-9A-Fa-f]{6}", saved_bg) else "#438EDB"
         self.id_chip_buttons = []
         self._disp_cache = None      # 降采样底图缓存：(版本, 画布尺寸, PIL 图)
         self._base_ver = 0
@@ -3086,7 +3581,7 @@ class EditPage(QWidget):
 
         body = QHBoxLayout(); body.setSpacing(12)
         self.scroll = QScrollArea(); self.scroll.setWidgetResizable(True)
-        self.scroll.setMinimumWidth(292); self.scroll.setMaximumWidth(380)
+        self.scroll.setMinimumWidth(300); self.scroll.setMaximumWidth(360)
         self.scroll.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.scroll.viewport().setAutoFillBackground(False)
@@ -3189,7 +3684,7 @@ class EditPage(QWidget):
             b = QPushButton(txt); b.setObjectName("TopBtn")
             b.clicked.connect(lambda checked, k=key: self._apply_effect(k))
             el.addWidget(b, i // 2, i % 2)
-        b_aibg = AnimatedButton("✂ AI 去背景"); b_aibg.setObjectName("TopBtnPrimary")
+        b_aibg = AnimatedButton("AI 去背景"); b_aibg.setObjectName("TopBtnPrimary")
         b_aibg.clicked.connect(self._remove_bg)
         el.addWidget(b_aibg, 2, 0, 1, 2)
         pl.addWidget(g_eff)
@@ -3297,6 +3792,9 @@ class EditPage(QWidget):
         b_del_wm.clicked.connect(self._del_selected_wm)
         il.addWidget(b_del_wm, 3, 2)
         pl.addWidget(g_iwm)
+        # 默认收起低频分组，减少首屏视觉噪音（裁剪与证件照保持展开）
+        for g in (g_tool, g_eff, g_twm, g_iwm):
+            g.set_collapsed(True)
         pl.addStretch()
         self.scroll.setWidget(panel)
         body.addWidget(self.scroll)
@@ -3317,7 +3815,7 @@ class EditPage(QWidget):
         self._sc_cancel.activated.connect(self._cancel_ai)
 
     def _open(self):
-        path, _ = QFileDialog.getOpenFileName(self, "打开图片", "", _file_filter())
+        path, _ = QFileDialog.getOpenFileName(self, "打开图片", _last_dir(), _file_filter())
         if path:
             self._load(path)
 
@@ -3328,6 +3826,7 @@ class EditPage(QWidget):
             _error(self, "无法打开图片", e, "文件可能已损坏，或尺寸超过限制")
             return
         self.file_path = path
+        _remember_last_dir(path)
         self.original = img.copy()
         self.base = img.copy()
         self.wm_items = []
@@ -3826,19 +4325,22 @@ class EditPage(QWidget):
     # ── 证件照一键换背景 ──────────────────────────────────────
     def _pick_id_preset(self, hexc, btn):
         self.id_bg_color = hexc
+        QSettings(APP_ORG, APP_NAME).setValue("edit/id_bg", hexc)
         self._refresh_id_chips()
 
     def _pick_id_custom(self):
         c = QColorDialog.getColor(QColor(self.id_bg_color), self, "选择证件照底色")
         if c.isValid():
             self.id_bg_color = c.name()
+            QSettings(APP_ORG, APP_NAME).setValue("edit/id_bg", self.id_bg_color)
             self._refresh_id_chips()
 
     def _refresh_id_chips(self):
         """刷新色块选中态：选中项加描边，文字按底色亮度自适应"""
+        accent = TOKENS[self.app._current_theme]["accent"]
         for btn, hexc in self.id_chip_buttons:
             selected = (hexc.upper() == self.id_bg_color.upper())
-            border = "2px solid #6F6FFF" if selected else "1px solid rgba(128,128,128,0.35)"
+            border = f"2px solid {accent}" if selected else "1px solid rgba(128,128,128,0.35)"
             txt = "#222222" if _luminance(hexc) > 150 else "#FFFFFF"
             btn.setStyleSheet(
                 f"background:{hexc}; color:{txt}; border-radius:10px;"
@@ -4030,7 +4532,7 @@ class EditPage(QWidget):
         default = os.path.basename(self.file_path) if self.file_path else "edited.png"
         path, _ = QFileDialog.getSaveFileName(
             self, "保存图片", default,
-            "PNG (*.png);;JPEG (*.jpg *.jpeg);;WebP (*.webp)")
+            "PNG (*.png);;JPEG (*.jpg *.jpeg);;WebP (*.webp);;BMP (*.bmp)")
         if not path:
             return
         if not os.path.splitext(path)[1]:
@@ -4078,7 +4580,7 @@ class BatchPage(QWidget):
         self._build_ui()
 
     def _build_ui(self):
-        lay = QHBoxLayout(self); lay.setContentsMargins(20, 20, 20, 20); lay.setSpacing(16)
+        lay = QHBoxLayout(self); lay.setContentsMargins(20, 18, 20, 18); lay.setSpacing(16)
 
         # 左栏
         left = QVBoxLayout(); left.setSpacing(12)
@@ -4247,9 +4749,10 @@ class BatchPage(QWidget):
             self.param_stack.setCurrentIndex(idx)
 
     def _pick_src(self):
-        d = QFileDialog.getExistingDirectory(self, "选择源文件夹")
+        d = QFileDialog.getExistingDirectory(self, "选择源文件夹", _last_dir())
         if not d:
             return
+        _remember_last_dir(d)
         self.src_edit.setText(d)
         count = 0
         for _root, _, files in os.walk(d):
@@ -4260,8 +4763,10 @@ class BatchPage(QWidget):
         self.app.set_status(f"源文件夹：{d}（{count} 个图片）")
 
     def _pick_out(self):
-        d = QFileDialog.getExistingDirectory(self, "选择输出目录")
-        if d: self.out_edit.setText(d)
+        d = QFileDialog.getExistingDirectory(self, "选择输出目录", _last_dir())
+        if d:
+            _remember_last_dir(d)
+            self.out_edit.setText(d)
 
     def _log(self, msg):
         self.log_text.append(f"[{datetime.now().strftime('%H:%M:%S')}] {msg}")
@@ -4499,20 +5004,37 @@ class MainWindow(QMainWindow):
         title_bar = QFrame(); title_bar.setObjectName("TitleBar")
         title_bar.setAttribute(Qt.WA_TranslucentBackground)
         title_bar.setAutoFillBackground(False)
+        title_bar.setContextMenuPolicy(Qt.CustomContextMenu)
+        title_bar.customContextMenuRequested.connect(
+            lambda p: self._show_title_menu(title_bar.mapToGlobal(p)))
         title_lay = QHBoxLayout(title_bar); title_lay.setContentsMargins(0, 0, 0, 0); title_lay.setSpacing(0)
+        logo = QLabel()
+        logo.setPixmap(QIcon(_app_icon_path()).pixmap(20, 20))
+        title_lay.addWidget(logo)
         title_label = QLabel(f"拾光 {APP_VERSION}"); title_label.setObjectName("TitleLabel")
         title_lay.addWidget(title_label)
         title_lay.addStretch()
-        self._theme_btn = QPushButton("\u263E"); self._theme_btn.setObjectName("WinBtn")
+        ink = TOKENS[self._theme_name]["text2"]
+        self._theme_btn = QPushButton()
+        self._theme_btn.setObjectName("WinBtn")
+        self._theme_btn.setIcon(_svg_icon("moon" if self._theme_name == "dark" else "sun", ink))
+        self._theme_btn.setIconSize(QSize(16, 16))
         self._theme_btn.setToolTip("切换深色/浅色主题")
         self._theme_btn.setCursor(Qt.PointingHandCursor)
         self._theme_btn.setFocusPolicy(Qt.NoFocus)
         self._theme_btn.clicked.connect(self._toggle_theme)
         title_lay.addWidget(self._theme_btn)
-        btn_min = QPushButton("\u2014"); btn_min.setObjectName("WinBtn")
-        btn_max = QPushButton("\u25a1"); btn_max.setObjectName("WinBtn")
-        btn_close = QPushButton("\u2715"); btn_close.setObjectName("WinBtn")
+        btn_min = QPushButton(); btn_min.setObjectName("WinBtn")
+        btn_min.setIcon(_svg_icon("min", ink)); btn_min.setIconSize(QSize(16, 16))
+        btn_min.setToolTip("最小化")
+        btn_max = QPushButton(); btn_max.setObjectName("WinBtn")
+        btn_max.setIcon(_svg_icon("max", ink)); btn_max.setIconSize(QSize(16, 16))
+        btn_max.setToolTip("最大化")
+        btn_close = QPushButton()
         btn_close.setObjectName("WinBtnClose")
+        btn_close.setIcon(_svg_icon("close", ink)); btn_close.setIconSize(QSize(16, 16))
+        btn_close.setToolTip("关闭")
+        self._win_icons = [(btn_min, "min"), (btn_max, "max"), (btn_close, "close")]
         btn_min.clicked.connect(self.showMinimized)
         btn_max.clicked.connect(self._toggle_max)
         btn_close.clicked.connect(self.close)
@@ -4541,19 +5063,23 @@ class MainWindow(QMainWindow):
         side.setGraphicsEffect(self._side_shadow)
 
         self.nav_btns = []
-        nav_items = [
-            ("\u25C9  浏览", "浏览"), ("\u25A4  拼图", "拼图"),
-            ("\u25C8  压缩", "压缩"), ("\u270E  编辑", "编辑"),
-            ("\u2261  批处理", "批处理")
-        ]
-        for i, (label, name) in enumerate(nav_items):
+        self._nav_icons = []
+        nav_items = [("浏览", "browse"), ("拼图", "collage"), ("压缩", "compress"),
+                     ("编辑", "edit"), ("批处理", "batch")]
+        for i, (label, icon_name) in enumerate(nav_items):
             b = AnimatedButton(label); b.setObjectName("SideBtn"); b.setCheckable(True)
+            b.setIcon(_svg_icon(icon_name, TOKENS[self._theme_name]["text2"]))
+            b.setIconSize(QSize(16, 16))
             b.clicked.connect(lambda checked, idx=i: self.switch_page(idx))
             side_lay.addWidget(b); self.nav_btns.append(b)
-        b_about = AnimatedButton("\u2139  关于"); b_about.setObjectName("SideBtn")
+            self._nav_icons.append((b, icon_name))
+        b_about = AnimatedButton("关于"); b_about.setObjectName("SideBtn")
+        b_about.setIcon(_svg_icon("about", TOKENS[self._theme_name]["text2"]))
+        b_about.setIconSize(QSize(16, 16))
         b_about.clicked.connect(self._show_about)
         side_lay.addStretch()
         side_lay.addWidget(b_about)
+        self._nav_icons.append((b_about, "about"))
 
         # ── 右侧内容区 ──
         right = QWidget()
@@ -4686,8 +5212,35 @@ class MainWindow(QMainWindow):
             self.showNormal()
         else:
             self.showMaximized()
-        self._btn_max.setText("\u29c9" if self.isMaximized() else "\u25a1")
+        ink = TOKENS[self._current_theme]["text2"]
+        self._btn_max.setIcon(_svg_icon("restore" if self.isMaximized() else "max", ink))
+        self._win_icons = [(b, "restore" if (n == "max" and self.isMaximized()) else n)
+                           for b, n in self._win_icons]
         self._apply_round_mask()
+
+    def _show_title_menu(self, pos):
+        """标题栏右键系统菜单：无边框窗口下补回最小化/最大化/关闭入口"""
+        menu = QMenu(self)
+        _style_menu(menu)
+        act_restore = menu.addAction("还原")
+        act_restore.setEnabled(self.isMaximized() or self.isFullScreen())
+        act_min = menu.addAction("最小化")
+        act_max = menu.addAction("最大化")
+        act_max.setEnabled(not self.isMaximized())
+        menu.addSeparator()
+        act_close = menu.addAction("关闭")
+        act = menu.exec(pos)
+        if act == act_restore:
+            self.showNormal()
+            ink = TOKENS[self._current_theme]["text2"]
+            self._btn_max.setIcon(_svg_icon("max", ink))
+            self._apply_round_mask()
+        elif act == act_min:
+            self.showMinimized()
+        elif act == act_max:
+            self._toggle_max()
+        elif act == act_close:
+            self.close()
 
     def switch_page(self, idx):
         self.stack.setCurrentIndex(idx)
@@ -4747,12 +5300,16 @@ class MainWindow(QMainWindow):
             f"<p>日志目录：{LOG_DIR}</p>")
 
     def _setup_shortcuts(self):
+        def _edit(method):
+            page = self.page("EditPage")
+            return getattr(page, method) if page is not None else (lambda: None)
         pairs = [
             ("Ctrl+O", self._open_in_current),
-            ("Ctrl+S", lambda: self.stack.widget(3)._save()),
-            ("Ctrl+Z", lambda: self.stack.widget(3)._undo()),
-            ("Ctrl+Y", lambda: self.stack.widget(3)._redo()),
+            ("Ctrl+S", _edit("_save")),
+            ("Ctrl+Z", _edit("_undo")),
+            ("Ctrl+Y", _edit("_redo")),
             ("F1", self._show_help),
+            ("Esc", self._exit_fullscreen),
         ]
         self._shortcuts = []
         for keys, fn in pairs:
@@ -4763,6 +5320,12 @@ class MainWindow(QMainWindow):
             sc = QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self)
             sc.activated.connect(lambda idx=i: self.switch_page(idx))
             self._shortcuts.append(sc)
+
+    def _exit_fullscreen(self):
+        """Esc 退出全屏；非全屏时无副作用"""
+        if self.isFullScreen():
+            self.showNormal()
+            self._apply_round_mask()
 
     def _open_in_current(self):
         idx = self.stack.currentIndex()
@@ -4817,6 +5380,13 @@ class MainWindow(QMainWindow):
         viewer = self.stack.widget(0)
         if getattr(viewer, "current_folder", ""):
             self.settings.setValue("last_dir", viewer.current_folder)
+        for name in ("CompressPage", "CollagePage", "EditPage", "BatchPage"):
+            p = self.page(name)
+            if p is not None and hasattr(p, "save_settings"):
+                try:
+                    p.save_settings()
+                except Exception:
+                    log.warning("保存 %s 参数失败", name, exc_info=True)
         for p in (self.stack.widget(2), self.stack.widget(3), self.stack.widget(4)):
             w = getattr(p, "_worker", None)
             if w is not None and w.isRunning():
@@ -4829,11 +5399,9 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "_status_label"):
             self.statusBar().showMessage(msg, 6000)
             return
-        color = {"info": "#9AA0B4", "success": "#27D2BF",
-                 "warn": "#F2A33C", "error": "#FF6B6B"}.get(kind, "#9AA0B4")
-        if getattr(self, "_current_theme", "dark") == "light":
-            color = {"info": "#5A5A6A", "success": "#0E9E8C",
-                     "warn": "#B26A00", "error": "#C62828"}.get(kind, "#5A5A6A")
+        t = TOKENS[self._current_theme]
+        color = {"info": t["text2"], "success": t["success"],
+                 "warn": t["warning"], "error": t["danger"]}.get(kind, t["text2"])
         self._status_label.setStyleSheet(f"color: {color};")
         self._status_label.setText(msg)
         self._status_timer.start(6000)
@@ -4878,8 +5446,10 @@ class MainWindow(QMainWindow):
             pal.setColor(QPalette.HighlightedText, QColor(255, 255, 255))
         QApplication.instance().setPalette(pal)
 
-        # 更新切换按钮图标
-        self._theme_btn.setText("\u2600" if theme == "light" else "\u263E")
+        # 更新图标与自绘控件
+        self._refresh_icons(theme)
+        for stage in self.findChildren(ImageStage):
+            stage.update()
 
         # 更新侧边栏阴影
         if hasattr(self, '_side_shadow'):
@@ -4892,17 +5462,50 @@ class MainWindow(QMainWindow):
         if hasattr(self, "_status_label"):
             self.set_status("就绪")
 
+    def page(self, name):
+        """按类名取页面，避免硬编码 stack 索引"""
+        for i in range(self.stack.count()):
+            w = self.stack.widget(i)
+            if name in type(w).__name__:
+                return w
+        return None
+
+    def _refresh_icons(self, theme):
+        ink = TOKENS[theme]["text2"]
+        if hasattr(self, "_theme_btn"):
+            self._theme_btn.setIcon(_svg_icon("sun" if theme == "light" else "moon", ink))
+        for btn, name in getattr(self, "_win_icons", []):
+            btn.setIcon(_svg_icon(name, ink))
+        for btn, name in getattr(self, "_nav_icons", []):
+            btn.setIcon(_svg_icon(name, ink))
+        # 各页面登记的图标（如拼图上移/下移）随主题重着色
+        for i in range(self.stack.count()):
+            for btn, name in getattr(self.stack.widget(i), "_page_icons", []):
+                btn.setIcon(_svg_icon(name, ink))
+        viewer = self.page("ViewerPage")
+        if viewer is not None:
+            for i in range(viewer.file_list.count()):
+                it = viewer.file_list.item(i)
+                if it.data(Qt.UserRole + 1) in ("dir", "up"):
+                    it.setIcon(_svg_icon("folder", ink))
+
     def _refresh_inline_styles(self, theme):
-        edit_page = self.stack.widget(3)
-        if not edit_page or not hasattr(edit_page, 'color_btn'):
-            return
-        edit_page.color_btn.setStyleSheet(
-            f"background:{edit_page.draw_color}; border-radius:10px; border:1px solid rgba(128,128,128,0.3);")
-        edit_page.twm_color_btn.setStyleSheet(
-            f"background:{edit_page.twm_color}; border-radius:10px; border:1px solid rgba(128,128,128,0.3);")
-        for w in [edit_page, edit_page.scroll]:
-            w.style().unpolish(w)
-            w.style().polish(w)
+        edit_page = self.page("EditPage")
+        if edit_page is not None and hasattr(edit_page, "color_btn"):
+            edit_page.color_btn.setStyleSheet(
+                f"background:{edit_page.draw_color}; border-radius:8px;"
+                " border:1px solid rgba(128,128,128,0.3);")
+            edit_page.twm_color_btn.setStyleSheet(
+                f"background:{edit_page.twm_color}; border-radius:8px;"
+                " border:1px solid rgba(128,128,128,0.3);")
+            if hasattr(edit_page, "_refresh_id_chips"):
+                edit_page._refresh_id_chips()
+            for w in [edit_page, edit_page.scroll]:
+                w.style().unpolish(w)
+                w.style().polish(w)
+        collage = self.page("CollagePage")
+        if collage is not None and hasattr(collage, "_update_bg_btn"):
+            collage._update_bg_btn()
 
 if __name__ == "__main__":
     log.info("=" * 56)
@@ -4927,6 +5530,8 @@ if __name__ == "__main__":
         log.info(f"抠图模型检查失败: {_e}")
 
     app = QApplication(sys.argv)
+    # 统一弹窗风格：文件/颜色对话框走 Qt 自绘，才能套用同一套 QSS
+    app.setAttribute(Qt.AA_DontUseNativeDialogs, True)
     app.setStyle("Fusion")
     app._current_theme = "dark"
     font = QFont("Microsoft YaHei UI", 9)
