@@ -1,6 +1,6 @@
 ﻿# -*- coding: utf-8 -*-
 """拾光 —— 纯本地图片查看与编辑工具（单文件 PySide6 实现）"""
-import sys, os, io, math, json, re, shutil, hashlib, logging
+import sys, os, io, math, json, re, shutil, hashlib, logging, tempfile
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from string import Template
@@ -88,10 +88,10 @@ from PySide6.QtWidgets import (
     QScrollArea, QButtonGroup, QRadioButton, QCheckBox, QLineEdit,
     QProgressBar, QGroupBox, QDialog, QDialogButtonBox, QComboBox,
     QAbstractSpinBox, QSplitter, QColorDialog, QGraphicsDropShadowEffect,
-    QGraphicsBlurEffect, QToolButton, QAbstractItemView, QTextEdit
+    QToolButton, QAbstractItemView, QTextEdit
 )
 from PySide6.QtCore import (
-    Qt, QSize, QPoint, QRect, QPointF, QRectF, QEasingCurve, QPropertyAnimation,
+    Qt, QSize, QPoint, QRect, QPointF, QRectF,
     QTimer, QThread, QObject, Signal, Slot, QRunnable, QThreadPool, QSettings,
     QEvent, QByteArray
 )
@@ -118,6 +118,11 @@ try:  # SVG 图标渲染
 except Exception:  # pragma: no cover
     QSvgRenderer = None
 
+try:  # 单实例通信
+    from PySide6.QtNetwork import QLocalServer, QLocalSocket
+except Exception:  # pragma: no cover
+    QLocalServer = QLocalSocket = None
+
 def _app_icon_path():
     """在 exe 目录、_MEIPASS、源码目录里依次查找 icon.ico，避免换目录启动时图标丢失"""
     cands = []
@@ -135,37 +140,46 @@ def _app_icon_path():
     return "icon.ico"
 
 
+def _preferred_font():
+    """按可用字体挑一个中英文观感稳定的界面字体，避免非 Windows / 精简系统回落不可控"""
+    try:
+        fams = set(QFontDatabase.families())
+    except Exception:
+        fams = set()
+    for name in ("Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC",
+                 "Source Han Sans SC", "Noto Sans CJK SC", "Segoe UI"):
+        if name in fams:
+            return name
+    return "Sans Serif"
+
+
 # ═══════════════════════════════════════════════════════════
 # 玻璃背景组件 — 绘制大椭圆渐变光晕
 # ═══════════════════════════════════════════════════════════
 class GlassBackground(QWidget):
-    """背景 + 多层径向渐变光晕（大椭圆）+ 圆角，支持深色/浅色主题"""
+    """背景 + 多层径向渐变光晕（大椭圆）+ 圆角，支持深色/浅色主题
+
+    光晕半径按窗口短边比例计算，4K / 超宽窗口下仍能覆盖足够面积。
+    """
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setAutoFillBackground(False)
         self._theme = "dark"
-        self._flat_color = None   # 实验皮肤：纯色背景（关闭光晕），None=沿用玻璃渐变
         self._orbs_dark = [
-            {"x": 0.15, "y": 0.20, "rx": 380, "ry": 280, "color": QColor(111, 111, 255, 50)},
-            {"x": 0.85, "y": 0.75, "rx": 320, "ry": 240, "color": QColor(39, 210, 191, 35)},
-            {"x": 0.50, "y": 0.50, "rx": 500, "ry": 350, "color": QColor(75, 63, 227, 25)},
-            {"x": 0.75, "y": 0.15, "rx": 250, "ry": 200, "color": QColor(138, 43, 226, 30)},
+            {"x": 0.15, "y": 0.20, "rx": 0.46, "ry": 0.34, "color": QColor(111, 111, 255, 50)},
+            {"x": 0.85, "y": 0.75, "rx": 0.39, "ry": 0.29, "color": QColor(39, 210, 191, 35)},
+            {"x": 0.50, "y": 0.50, "rx": 0.61, "ry": 0.43, "color": QColor(75, 63, 227, 25)},
+            {"x": 0.75, "y": 0.15, "rx": 0.30, "ry": 0.24, "color": QColor(138, 43, 226, 30)},
         ]
         self._orbs_light = [
-            {"x": 0.15, "y": 0.20, "rx": 380, "ry": 280, "color": QColor(111, 111, 255, 28)},
-            {"x": 0.85, "y": 0.75, "rx": 320, "ry": 240, "color": QColor(39, 210, 191, 22)},
-            {"x": 0.50, "y": 0.50, "rx": 500, "ry": 350, "color": QColor(75, 63, 227, 15)},
-            {"x": 0.75, "y": 0.15, "rx": 250, "ry": 200, "color": QColor(138, 43, 226, 18)},
+            {"x": 0.15, "y": 0.20, "rx": 0.46, "ry": 0.34, "color": QColor(111, 111, 255, 40)},
+            {"x": 0.85, "y": 0.75, "rx": 0.39, "ry": 0.29, "color": QColor(39, 210, 191, 32)},
+            {"x": 0.50, "y": 0.50, "rx": 0.61, "ry": 0.43, "color": QColor(75, 63, 227, 24)},
+            {"x": 0.75, "y": 0.15, "rx": 0.30, "ry": 0.24, "color": QColor(138, 43, 226, 26)},
         ]
 
     def set_theme(self, theme):
         self._theme = theme
-        self._flat_color = None
-        self.update()
-
-    def set_flat(self, color_hex):
-        """实验皮肤：纯色平涂背景，关闭玻璃光晕；传 None 恢复玻璃"""
-        self._flat_color = color_hex
         self.update()
 
     def paintEvent(self, event):
@@ -176,18 +190,6 @@ class GlassBackground(QWidget):
         w = self.width()
         h = self.height()
         r = 12.0
-
-        # 纯色平涂（实验皮肤）：直接填充后只描圆角边框，不画光晕
-        if self._flat_color:
-            painter.fillRect(self.rect(), QColor(self._flat_color))
-            clip_path = QPainterPath()
-            clip_path.addRoundedRect(QRectF(0, 0, w, h), r, r)
-            painter.setClipPath(clip_path)
-            painter.setPen(QPen(QColor(0, 0, 0, 18), 1))
-            painter.setBrush(Qt.NoBrush)
-            painter.drawPath(clip_path)
-            painter.end()
-            return
 
         if self._theme == "dark":
             base_grad = QLinearGradient(0, 0, 0, h)
@@ -211,11 +213,12 @@ class GlassBackground(QWidget):
         painter.setClipPath(clip_path)
 
         painter.setPen(Qt.NoPen)
+        short = max(240, min(w, h))
         for orb in orbs:
             cx = int(w * orb["x"])
             cy = int(h * orb["y"])
-            rx = orb["rx"]
-            ry = orb["ry"]
+            rx = short * orb["rx"]
+            ry = short * orb["ry"]
             color = orb["color"]
 
             for i in range(6):
@@ -237,241 +240,13 @@ class GlassBackground(QWidget):
 
 
 # ═══════════════════════════════════════════════════════════
-# 玻璃面板 — 带模糊背景和阴影的 Frame
-# ═══════════════════════════════════════════════════════════
-class GlassPanel(QFrame):
-    """半透明玻璃面板，带内边框光晕"""
-    def __init__(self, parent=None, blur_radius=0, opacity=0.06):
-        super().__init__(parent)
-        self._blur_radius = blur_radius
-        self._opacity = opacity
-        self.setObjectName("GlassPanel")
-
-    def paintEvent(self, event):
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing, True)
-
-        w = self.width()
-        h = self.height()
-        radius = 12.0
-
-        # 玻璃面 — 半透明白色
-        glass_color = QColor(255, 255, 255, int(self._opacity * 255))
-        path = QPainterPath()
-        path.addRoundedRect(QRectF(1, 1, w - 2, h - 2), radius, radius)
-        painter.fillPath(path, glass_color)
-
-        # 内边框高光（顶部更亮）
-        border_grad = QLinearGradient(0, 0, 0, h)
-        border_grad.setColorAt(0, QColor(255, 255, 255, 40))
-        border_grad.setColorAt(0.5, QColor(255, 255, 255, 15))
-        border_grad.setColorAt(1, QColor(255, 255, 255, 5))
-        painter.setPen(QPen(QBrush(border_grad), 1))
-        painter.drawPath(path)
-
-        painter.end()
-
-
-# ═══════════════════════════════════════════════════════════
 # 动画按钮 — hover 时平滑过渡
 # ═══════════════════════════════════════════════════════════
 class AnimatedButton(QPushButton):
-    """hover 时图形效果平滑过渡"""
+    """主操作按钮：保留指针手型，动效交给 QSS，避免逐按钮阴影动画拖慢集显"""
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self._shadow = QGraphicsDropShadowEffect()
-        self._shadow.setBlurRadius(0)
-        self._shadow.setColor(QColor(111, 111, 255, 0))
-        self._shadow.setOffset(0, 2)
-        self.setGraphicsEffect(self._shadow)
-        self._anim = None
         self.setCursor(Qt.PointingHandCursor)
-
-    def enterEvent(self, event):
-        super().enterEvent(event)
-        self._animate_shadow(12, QColor(111, 111, 255, 60))
-
-    def leaveEvent(self, event):
-        super().leaveEvent(event)
-        self._animate_shadow(0, QColor(111, 111, 255, 0))
-
-    def _animate_shadow(self, target_blur, target_color):
-        if self._anim:
-            self._anim.stop()
-        self._anim = QPropertyAnimation(self._shadow, b"blurRadius")
-        self._anim.setDuration(200)
-        self._anim.setStartValue(self._shadow.blurRadius())
-        self._anim.setEndValue(target_blur)
-        self._anim.setEasingCurve(QEasingCurve.OutCubic)
-        self._shadow.setColor(target_color)
-        self._anim.start()
-
-
-# ═══════════════════════════════════════════════════════════
-# 主题颜色常量 — 内联样式使用这些值
-# ═══════════════════════════════════════════════════════════
-THEME_COLORS = {
-    "dark": {
-        "text_primary": "rgba(255,255,255,0.9)",
-        "text_secondary": "rgba(255,255,255,0.55)",
-        "text_hint": "rgba(255,255,255,0.35)",
-        "glass_bg": "rgba(255,255,255,0.03)",
-        "glass_border": "rgba(255,255,255,0.06)",
-        "glass_btn": "rgba(255,255,255,0.04)",
-        "glass_btn_border": "rgba(255,255,255,0.06)",
-        "menu_bg": "rgba(20,20,40,0.85)",
-        "log_bg": "rgba(255,255,255,0.03)",
-        "log_border": "rgba(255,255,255,0.08)",
-        "accent": "#8B8BFF",
-    },
-    "light": {
-        "text_primary": "rgba(0,0,0,0.8)",
-        "text_secondary": "rgba(0,0,0,0.5)",
-        "text_hint": "rgba(0,0,0,0.3)",
-        "glass_bg": "rgba(255,255,255,0.5)",
-        "glass_border": "rgba(0,0,0,0.06)",
-        "glass_btn": "rgba(255,255,255,0.6)",
-        "glass_btn_border": "rgba(0,0,0,0.06)",
-        "menu_bg": "rgba(255,255,255,0.92)",
-        "log_bg": "rgba(255,255,255,0.5)",
-        "log_border": "rgba(0,0,0,0.06)",
-        "accent": "#5B5BFF",
-    },
-}
-
-def tc(key):
-    """获取当前主题颜色值"""
-    from PySide6.QtWidgets import QApplication
-    app = QApplication.instance()
-    theme = getattr(app, "_current_theme", "dark") if app else "dark"
-    return THEME_COLORS.get(theme, THEME_COLORS["dark"]).get(key, "")
-
-
-# ═══════════════════════════════════════════════════════════
-# 实验皮肤注册表（临时对比用，非正式改版）
-# base: glass-dark / glass-light 走既有玻璃QSS；其余用 override 覆盖
-# ═══════════════════════════════════════════════════════════
-SKINS = {
-    "glass-dark": {"label": "玻璃 · 深（当前）", "base": "dark"},
-    "glass-light": {"label": "玻璃 · 浅", "base": "light"},
-    "apple": {
-        "label": "Apple HIG", "base": "light",
-        "bg": "#F5F5F7", "surface": "#FFFFFF", "sidebar": "#F5F5F7",
-        "text": "#1D1D1F", "sub": "#515154", "accent": "#0071E3",
-        "accent_soft": "rgba(0,113,227,0.10)", "border": "rgba(0,0,0,0.09)",
-        "secondary_bg": "#FFFFFF", "card_r": "12px", "btn_r": "9px",
-        "primary_hover": "#0077ED", "primary_press": "#0066CC",
-    },
-    "material": {
-        "label": "Material 3", "base": "light",
-        "bg": "#F3EDF7", "surface": "#FFFFFF", "sidebar": "#F3EDF7",
-        "text": "#1C1B1F", "sub": "#38363A", "accent": "#6750A4",
-        "accent_soft": "rgba(103,80,164,0.14)", "border": "rgba(103,80,164,0.22)",
-        "secondary_bg": "#EADDFF", "card_r": "16px", "btn_r": "20px",
-        "primary_hover": "#7966B8", "primary_press": "#5A4699",
-    },
-    "fluent": {
-        "label": "Windows Fluent", "base": "light",
-        "bg": "#FAFAFA", "surface": "#FFFFFF", "sidebar": "#FFFFFF",
-        "text": "#1B1B1B", "sub": "#4D4D4D", "accent": "#0078D4",
-        "accent_soft": "rgba(0,120,212,0.12)", "border": "#E5E5E5",
-        "secondary_bg": "#F2F2F2", "card_r": "6px", "btn_r": "6px",
-        "primary_hover": "#106EBE", "primary_press": "#005A9E",
-    },
-}
-
-
-def build_skin_override(skin):
-    """实验皮肤：在 light 基础QSS之上追加覆盖样式。glass 皮肤返回空串。"""
-    s = SKINS.get(skin)
-    if not s or skin.startswith("glass"):
-        return ""
-    p = s
-    r, br = p["card_r"], p["btn_r"]
-    return f"""
-QMainWindow {{ background: {p['bg']}; }}
-QStackedWidget, QScrollArea > QWidget > QWidget {{ background: transparent; }}
-
-/* 侧边栏 */
-#SideBar {{ background: {p['sidebar']}; border-right: 1px solid {p['border']}; }}
-#SideBtn {{
-    text-align: left; padding: 9px 14px; border-radius: {br};
-    background: transparent; color: {p['text']}; font-size: 14px; font-weight: 500;
-    margin: 2px 10px; border: 1px solid transparent;
-}}
-#SideBtn:hover {{ background: rgba(128,128,128,0.08); color: {p['text']}; }}
-#SideBtn:checked {{
-    background: {p['accent_soft']}; color: {p['accent']}; font-weight: 600;
-    border: 1px solid transparent;
-}}
-
-/* 按钮 */
-#TopBtn {{
-    background: {p['secondary_bg']}; border: 1px solid {p['border']};
-    border-radius: {br}; padding: 8px 18px; color: {p['text']};
-    font-size: 13px; font-weight: 500;
-}}
-#TopBtn:hover {{ background: {p['accent_soft']}; }}
-#TopBtn:pressed {{ background: {p['accent_soft']}; }}
-#TopBtnPrimary {{
-    background-color: {p['accent']}; border: 1px solid transparent;
-    border-radius: {br}; padding: 8px 22px; color: #FFFFFF;
-    font-weight: 600; font-size: 13px;
-}}
-#TopBtnPrimary:hover {{ background-color: {p['primary_hover']}; }}
-#TopBtnPrimary:pressed {{ background-color: {p['primary_press']}; }}
-
-/* 面板 / 卡片 / 预览 / 分组 */
-#GlassPanel, #FileList, #Preview, QGroupBox {{
-    background: {p['surface']}; border: 1px solid {p['border']}; border-radius: {r};
-}}
-#FileList {{ padding: 8px; }}
-#FileList::item {{
-    padding: 9px 12px; border-radius: {br}; color: {p['text']};
-    font-size: 14px; border: none; margin: 2px 4px;
-}}
-#FileList::item:selected {{ background: {p['accent_soft']}; color: {p['accent']}; }}
-#FileList::item:hover {{ background: rgba(128,128,128,0.06); }}
-#Preview {{ color: {p['sub']}; }}
-#CollapsibleBtn {{
-    text-align: left; font-weight: 600; padding: 10px 12px;
-    border: 1px solid {p['border']}; border-radius: {r};
-    background: {p['surface']}; color: {p['text']}; font-size: 13px;
-}}
-QGroupBox {{ margin-top: 16px; padding: 14px; font-weight: 600; color: {p['text']}; }}
-QGroupBox::title {{ subcontrol-origin: margin; left: 12px; padding: 0 6px; color: {p['sub']}; }}
-
-/* 文字 */
-QLabel {{ color: {p['text']}; }}
-#InfoLabel {{ color: {p['sub']}; }}
-#SecondaryLabel {{ color: {p['sub']}; font-size: 13px; }}
-#HintLabel {{ color: {p['sub']}; font-size: 12px; }}
-#SectionLabel {{ color: {p['text']}; }}
-
-/* 输入控件 */
-QLineEdit, QSpinBox, QComboBox {{
-    border: 1px solid {p['border']}; border-radius: {br}; padding: 6px 12px;
-    background: #FFFFFF; color: {p['text']};
-}}
-QLineEdit:focus, QSpinBox:focus, QComboBox:focus {{ border-color: {p['accent']}; }}
-QComboBox QAbstractItemView {{ background: #FFFFFF; color: {p['text']}; border: 1px solid {p['border']}; border-radius: {br}; selection-background-color: {p['accent_soft']}; }}
-
-/* 单选 / 复选 */
-QCheckBox, QRadioButton {{ color: {p['text']}; font-size: 14px; spacing: 8px; }}
-QRadioButton::indicator::checked {{ border: 2px solid {p['accent']}; background: {p['accent']}; }}
-QCheckBox::indicator::checked {{ border: 2px solid {p['accent']}; background: {p['accent']}; }}
-
-/* 滑块 */
-QSlider::sub-page:horizontal {{ background: {p['accent']}; }}
-QSlider::handle:horizontal {{ background: #FFFFFF; border: 2px solid {p['accent']}; }}
-
-/* 菜单 / 状态栏 */
-QMenu {{ background: {p['surface']}; border: 1px solid {p['border']}; border-radius: {r}; padding: 8px; }}
-QMenu::item {{ padding: 8px 24px; border-radius: {br}; color: {p['text']}; font-size: 14px; }}
-QMenu::item:selected {{ background: {p['accent_soft']}; color: {p['accent']}; }}
-QStatusBar {{ background: transparent; color: {p['sub']}; border-top: 1px solid {p['border']}; }}
-QStatusBar QLabel {{ color: {p['sub']}; }}
-"""
 
 
 def build_qss(theme="dark"):
@@ -780,7 +555,7 @@ def _style_menu(menu):
 
 QSS_DARK = """
 /* ═══════════════════════════════════════════════════════
-   拾光 5.1 — Glassmorphism 2.0 Dark Theme
+   拾光 Glassmorphism 2.0 — Dark Theme（基础层，token 覆盖层见 _QSS_UNIFIED_TMPL）
    深色基底 + 玻璃面板 + 紫青色调 + 微交互
    ═══════════════════════════════════════════════════════ */
 
@@ -1082,7 +857,7 @@ QMessageBox QLabel { color: rgba(255, 255, 255, 0.9); }
 
 QSS_LIGHT = """
 /* ═══════════════════════════════════════════════════════
-   拾光 5.1 — Glassmorphism 2.0 Light Theme
+   拾光 Glassmorphism 2.0 — Light Theme（基础层，token 覆盖层见 _QSS_UNIFIED_TMPL）
    浅色基底 + 玻璃面板 + 紫青色调 + 微交互
    ═══════════════════════════════════════════════════════ */
 
@@ -1473,10 +1248,22 @@ def _flatten_rgb(img, bg=(255, 255, 255)):
     return img.convert("RGB")
 
 
+def _long_path(p):
+    """Windows 长路径：超过 240 字符时加 \\\\?\\ 前缀，避免打不开/存不了"""
+    if os.name != "nt" or not p:
+        return p
+    p = os.path.abspath(p)
+    if p.startswith("\\\\?\\") or len(p) < 240:
+        return p
+    if p.startswith("\\\\"):
+        return "\\\\?\\UNC\\" + p[2:]
+    return "\\\\?\\" + p
+
+
 def _open_pil(path, mode="RGB", target_side=None):
     """打开图片：修正 EXIF 方向、检查像素上限，再按需转换模式。
     target_side 用于 JPEG 的 draft 降采样解码，大图压缩/缩放可显著提速。"""
-    img = Image.open(path)
+    img = Image.open(_long_path(path))
     ow, oh = img.size
     if ow * oh > MAX_PIXELS:
         raise ValueError(
@@ -1488,7 +1275,7 @@ def _open_pil(path, mode="RGB", target_side=None):
 
 
 def _save_image(img, path, quality=None):
-    """原子保存：先写同目录临时文件再替换，避免中断留下半文件"""
+    """原子保存：先写同目录临时文件再替换，避免中断留下半文件；覆盖前留一份 .bak"""
     suffix = os.path.splitext(path)[1].lower()
     fmt = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG",
            ".webp": "WEBP", ".bmp": "BMP"}.get(suffix)
@@ -1504,9 +1291,36 @@ def _save_image(img, path, quality=None):
         kw["optimize"] = True
     elif fmt == "WEBP" and quality is not None:
         kw["quality"] = int(quality)
+    if os.path.exists(path):
+        try:
+            shutil.copy2(path, path + ".bak")
+        except OSError:
+            log.warning("覆盖前备份失败：%s", path, exc_info=True)
     tmp = path + ".tmp"
-    img.save(tmp, format=fmt, **kw)
-    os.replace(tmp, path)
+    img.save(_long_path(tmp), format=fmt, **kw)
+    os.replace(_long_path(tmp), _long_path(path))
+
+
+_WIN_RESERVED = ({"CON", "PRN", "AUX", "NUL"}
+                 | {f"COM{i}" for i in range(1, 10)}
+                 | {f"LPT{i}" for i in range(1, 10)})
+
+
+def _validate_filename(name):
+    """文件名合法性检查，返回中文错误文案或 None"""
+    if not name or not name.strip():
+        return "文件名不能为空"
+    if name.strip() != name:
+        return "文件名首尾不能有空格"
+    if re.search(r'[<>:"/\\|?*\x00-\x1f]', name):
+        return "文件名包含非法字符（< > : \" / \\ | ? *）"
+    if name.endswith("."):
+        return "文件名不能以句点结尾"
+    if os.path.splitext(name)[0].upper() in _WIN_RESERVED:
+        return f"“{name}”是 Windows 保留文件名"
+    if len(name) > 200:
+        return "文件名过长（上限 200 字符）"
+    return None
 
 
 def _unique_path(path):
@@ -2444,8 +2258,9 @@ class ViewerPage(QWidget):
         new_name, ok = QInputDialog.getText(self, "重命名", "新文件名：", text=old_name)
         if not ok or not new_name or new_name == old_name:
             return
-        if re.search(r'[<>:"/\\|?*]', new_name) or new_name.strip() != new_name:
-            QMessageBox.warning(self, "重命名失败", "文件名包含非法字符或首尾空格")
+        err = _validate_filename(new_name)
+        if err:
+            QMessageBox.warning(self, "重命名失败", err)
             return
         old_ext = os.path.splitext(old_name)[1]
         if not os.path.splitext(new_name)[1]:
@@ -2463,9 +2278,12 @@ class ViewerPage(QWidget):
             return
         try:
             os.rename(old_path, new_path)
-        except OSError as e:
-            _error(self, "重命名失败", e, "文件可能被占用，或跨磁盘移动不被支持")
-            return
+        except OSError:
+            try:  # 跨磁盘/网络盘 rename 会失败，退回复制后删除
+                shutil.move(old_path, new_path)
+            except OSError as e:
+                _error(self, "重命名失败", e, "文件可能被占用，或跨磁盘移动不被支持")
+                return
         if item in self._items.values():
             self._items.pop(old_path, None)
             self._items[new_path] = item
@@ -3304,7 +3122,8 @@ class CompressPage(QWidget):
                 break
             try:
                 before = os.path.getsize(src)
-                img = _open_pil(src, "RGB")
+                # 需要缩小时先按目标尺寸 draft 解码，避免无谓的全分辨率解码
+                img = _open_pil(src, "RGB", max_dim)
                 if max_dim:
                     img.thumbnail((max_dim, max_dim), Image.LANCZOS)
                 err = _validate_output(src, dst, overwrite=True)
@@ -3364,7 +3183,6 @@ class CanvasLabel(QLabel):
         self.start_pos = None
         self.cur_pos = None
         self.persistent_rect = None
-        self.preview_rotated = None
 
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton and self.page.base is not None:
@@ -3570,7 +3388,9 @@ class EditPage(QWidget):
         b_redo = QPushButton("重做"); b_redo.setObjectName("TopBtn")
         b_reset = QPushButton("重置"); b_reset.setObjectName("TopBtn")
         b_copy = QPushButton("复制到剪贴板"); b_copy.setObjectName("TopBtn")
+        b_print = QPushButton("打印"); b_print.setObjectName("TopBtn")
         top.addWidget(b_open); top.addWidget(b_save); top.addWidget(b_copy)
+        top.addWidget(b_print)
         top.addWidget(b_undo); top.addWidget(b_redo); top.addWidget(b_reset)
         top.addStretch()
         self.info_label = QLabel("未打开图片")
@@ -3805,6 +3625,7 @@ class EditPage(QWidget):
 
         b_open.clicked.connect(self._open)
         b_save.clicked.connect(self._save)
+        b_print.clicked.connect(self._print_edit)
         b_copy.clicked.connect(self._copy_clipboard)
         b_undo.clicked.connect(self._undo)
         b_redo.clicked.connect(self._redo)
@@ -4546,6 +4367,19 @@ class EditPage(QWidget):
         except Exception as e:
             _error(self, "保存失败", e, "请检查目标路径、格式与磁盘空间")
 
+    def _print_edit(self):
+        """打印当前编辑结果（含水印），走统一打印对话框"""
+        if self.base is None:
+            self.app.set_status("请先打开图片", "warn")
+            return
+        tmp = os.path.join(tempfile.gettempdir(), "shiguang_print.png")
+        try:
+            _save_image(self._composite_result(), tmp, 95)
+        except Exception as e:
+            _error(self, "打印失败", e, "生成打印临时文件失败")
+            return
+        _print_image(self, tmp)
+
     def _copy_clipboard(self):
         """把当前编辑结果（含水印）复制到系统剪贴板"""
         if self.base is None:
@@ -5103,25 +4937,66 @@ class MainWindow(QMainWindow):
         root.addWidget(right, stretch=1)
         main_lay.addWidget(body, stretch=1)
         self.switch_page(0)
-        viewer = self.stack.widget(0)
-        if self._last_dir and os.path.isdir(self._last_dir):
+        viewer = self.page("ViewerPage")
+        if viewer is not None and self._last_dir and os.path.isdir(self._last_dir):
             viewer.current_folder = self._last_dir
         self._apply_theme(self._theme_name)
         self._setup_shortcuts()
+        self._maybe_first_run()
         self._check_version_update()
         self._restore_window_state()
 
     # ── 版本更新提示：状态存用户数据目录，写失败也不会反复弹 ──
+    def _show_whatsnew(self, update=False):
+        """更新说明弹窗：与关于框同一设计语言，内容可滚动"""
+        dlg = QDialog(self)
+        dlg.setWindowTitle(f"拾光 {APP_VERSION}" + (" 更新内容" if update else " 更新说明"))
+        dlg.setMinimumWidth(440)
+        lay = QVBoxLayout(dlg)
+        lay.setContentsMargins(24, 22, 24, 18)
+        lay.setSpacing(10)
+        head = QLabel(f"拾光 {APP_VERSION}")
+        head.setObjectName("DisplayTitle")
+        lay.addWidget(head)
+        sub = QLabel("本次更新" if update else "当前版本更新要点")
+        sub.setObjectName("SecondaryLabel")
+        lay.addWidget(sub)
+        body = QTextEdit()
+        body.setReadOnly(True)
+        body.setMinimumHeight(220)
+        body.setStyleSheet("QTextEdit { font-family: inherit; font-size: 13px; }")
+        items = CHANGELOG.get(APP_VERSION, ["本次为常规优化"])
+        body.setHtml("".join(f"<p style='margin:6px 0'>· {t}</p>" for t in items))
+        lay.addWidget(body, 1)
+        box = QDialogButtonBox(QDialogButtonBox.Ok)
+        box.button(QDialogButtonBox.Ok).setText("知道了")
+        box.accepted.connect(dlg.accept)
+        box.rejected.connect(dlg.reject)
+        lay.addWidget(box)
+        dlg.exec()
+
+    def _maybe_first_run(self):
+        """首次启动的三步引导，之后不再打扰"""
+        state = _load_state()
+        if state.get("first_run_done"):
+            return
+        state["first_run_done"] = True
+        _save_state(state)
+        QMessageBox.information(
+            self, "欢迎使用拾光",
+            "<b>三步上手</b>"
+            "<p>1. 把图片或文件夹拖进窗口（或 Ctrl+O 打开）</p>"
+            "<p>2. 左侧选择：浏览 / 拼图 / 压缩 / 编辑 / 批处理</p>"
+            "<p>3. 想用 AI 抠图时，把 ONNX 模型放到程序目录的 models/ 下</p>"
+            "<p>按 F1 随时查看快捷键与常见问题</p>")
+
     def _check_version_update(self):
         state = _load_state()
         if str(state.get("last_version", "")) == APP_VERSION:
             return
         state["last_version"] = APP_VERSION
         _save_state(state)
-        QMessageBox.information(
-            self, f"拾光 {APP_VERSION} 更新内容",
-            f"<h3>拾光 {APP_VERSION}</h3>" +
-            "".join(f"<p>· {t}</p>" for t in CHANGELOG.get(APP_VERSION, [])))
+        self._show_whatsnew(update=True)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -5281,7 +5156,9 @@ class MainWindow(QMainWindow):
         b_log.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(LOG_DIR)))
         b_help = QPushButton("帮助"); b_help.setObjectName("TopBtn")
         b_help.clicked.connect(self._show_help)
-        row.addWidget(b_log); row.addWidget(b_help); row.addStretch()
+        b_new = QPushButton("更新说明"); b_new.setObjectName("TopBtn")
+        b_new.clicked.connect(lambda: self._show_whatsnew(update=False))
+        row.addWidget(b_log); row.addWidget(b_new); row.addWidget(b_help); row.addStretch()
         lay.addLayout(row)
         box = QDialogButtonBox(QDialogButtonBox.Close)
         box.rejected.connect(dlg.reject)
@@ -5295,8 +5172,13 @@ class MainWindow(QMainWindow):
             "<h3>常用操作</h3>"
             "<p>Ctrl+1 ~ Ctrl+5：切换页面 · Ctrl+O：打开 · Ctrl+S：保存</p>"
             "<p>编辑页：Ctrl+Z 撤销 · Ctrl+Y 重做 · Esc 取消 AI 任务</p>"
-            "<p>浏览页：滚轮切图 · Ctrl+滚轮缩放 · 双击 1:1 / 适应 · 空格全屏</p>"
+            "<p>浏览页：滚轮切图 · Ctrl+滚轮缩放 · 双击 1:1 / 适应 · 空格全屏 · Esc 退出全屏</p>"
             "<p>把图片或文件夹直接拖进窗口即可导入</p>"
+            "<h3>AI 抠图</h3>"
+            "<p>把 ONNX 模型放到程序目录的 models/ 下："
+            "models/birefnet/model.onnx（推荐）、models/rmbg/model.onnx、models/u2net/u2net.onnx</p>"
+            "<h3>格式与位置</h3>"
+            f"<p>可读：{' '.join(SUPPORTED_READ)}<br>可写：{' '.join(SUPPORTED_WRITE)}</p>"
             f"<p>日志目录：{LOG_DIR}</p>")
 
     def _setup_shortcuts(self):
@@ -5341,6 +5223,22 @@ class MainWindow(QMainWindow):
         elif idx == 4:
             page._pick_src()
 
+    def _open_paths(self, paths):
+        """统一的打开入口：命令行参数 / 拖放 / 单实例转交都走这里"""
+        files = [p for p in paths if os.path.isfile(p) and _is_image_file(p)]
+        dirs = [p for p in paths if os.path.isdir(p)]
+        viewer = self.page("ViewerPage")
+        if viewer is None:
+            return
+        if files:
+            viewer._fill_folder(os.path.dirname(files[0]), select=files[0])
+            self.switch_page(0)
+        elif dirs:
+            viewer._fill_folder(dirs[0])
+            self.switch_page(0)
+        elif paths:
+            self.set_status("没有可打开的图片或文件夹", "warn")
+
     def _restore_window_state(self):
         geo = self.settings.value("geometry")
         if not geo:
@@ -5360,15 +5258,18 @@ class MainWindow(QMainWindow):
         files = [p for p in paths if os.path.isfile(p) and _is_image_file(p)]
         dirs = [p for p in paths if os.path.isdir(p)]
         idx = self.stack.currentIndex()
-        if files and idx == 1:
-            self.stack.widget(1).add_paths(files)
-        elif files and idx == 3:
-            self.stack.widget(3)._load(files[0])
-        elif files:
-            self.stack.widget(0)._fill_folder(os.path.dirname(files[0]), select=files[0])
+        collage_p = self.page("CollagePage")
+        edit_p = self.page("EditPage")
+        viewer_p = self.page("ViewerPage")
+        if files and idx == 1 and collage_p is not None:
+            collage_p.add_paths(files)
+        elif files and idx == 3 and edit_p is not None:
+            edit_p._load(files[0])
+        elif files and viewer_p is not None:
+            viewer_p._fill_folder(os.path.dirname(files[0]), select=files[0])
             self.switch_page(0)
-        elif dirs:
-            self.stack.widget(0)._fill_folder(dirs[0])
+        elif dirs and viewer_p is not None:
+            viewer_p._fill_folder(dirs[0])
             self.switch_page(0)
         else:
             self.set_status("拖入的内容里没有可用的图片", "warn")
@@ -5377,8 +5278,8 @@ class MainWindow(QMainWindow):
     def closeEvent(self, e):
         self.settings.setValue("theme", self._current_theme)
         self.settings.setValue("geometry", self.saveGeometry())
-        viewer = self.stack.widget(0)
-        if getattr(viewer, "current_folder", ""):
+        viewer = self.page("ViewerPage")
+        if viewer is not None and getattr(viewer, "current_folder", ""):
             self.settings.setValue("last_dir", viewer.current_folder)
         for name in ("CompressPage", "CollagePage", "EditPage", "BatchPage"):
             p = self.page(name)
@@ -5387,8 +5288,9 @@ class MainWindow(QMainWindow):
                     p.save_settings()
                 except Exception:
                     log.warning("保存 %s 参数失败", name, exc_info=True)
-        for p in (self.stack.widget(2), self.stack.widget(3), self.stack.widget(4)):
-            w = getattr(p, "_worker", None)
+        for name in ("CompressPage", "EditPage", "BatchPage"):
+            p = self.page(name)
+            w = getattr(p, "_worker", None) if p is not None else None
             if w is not None and w.isRunning():
                 w.cancel()
                 w.wait(300)
@@ -5529,12 +5431,38 @@ if __name__ == "__main__":
     except Exception as _e:
         log.info(f"抠图模型检查失败: {_e}")
 
+    # 崩溃也落盘一份堆栈，避免“闪退无日志”
+    def _excepthook(exc_type, exc, tb):
+        log.critical("未捕获异常", exc_info=(exc_type, exc, tb))
+        try:
+            QMessageBox.critical(
+                None, "拾光遇到问题",
+                f"程序发生未处理的异常：\n{exc}\n\n详细信息已写入日志：\n{LOG_FILE}")
+        except Exception:
+            pass
+        sys.__excepthook__(exc_type, exc, tb)
+    sys.excepthook = _excepthook
+
+    if os.name == "nt":  # 任务栏图标分组与 AppUserModelID 绑定
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+                f"Shiguang.{APP_NAME}.{APP_VERSION}")
+        except Exception:
+            log.debug("AppUserModelID 设置失败", exc_info=True)
+
+    QApplication.setHighDpiScaleFactorRoundingPolicy(
+        Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication(sys.argv)
     # 统一弹窗风格：文件/颜色对话框走 Qt 自绘，才能套用同一套 QSS
     app.setAttribute(Qt.AA_DontUseNativeDialogs, True)
+    app.setOrganizationName(APP_ORG)
+    app.setApplicationName(APP_NAME)
+    app.setApplicationDisplayName(APP_NAME)
+    app.setWindowIcon(QIcon(_app_icon_path()))
     app.setStyle("Fusion")
     app._current_theme = "dark"
-    font = QFont("Microsoft YaHei UI", 9)
+    font = QFont(_preferred_font(), 9)
     font.setStyleHint(QFont.StyleHint.SansSerif)
     app.setFont(font)
     app.setStyleSheet(build_qss("dark"))
@@ -5556,6 +5484,42 @@ if __name__ == "__main__":
 
     win = MainWindow()
     win.show()
+
+    # 单实例：第二个进程把待打开路径转交给已运行窗口
+    if QLocalServer is not None and QLocalSocket is not None:
+        _key = "shiguang-single-instance"
+        _probe = QLocalSocket()
+        _probe.connectToServer(_key)
+        if _probe.waitForConnected(300):
+            _probe.write("\n".join(sys.argv[1:]).encode("utf-8"))
+            _probe.flush()
+            _probe.waitForBytesWritten(300)
+            _probe.disconnectFromServer()
+            log.info("已有实例在运行，已转交待打开路径")
+            sys.exit(0)
+        _server = QLocalServer(win)
+        QLocalServer.removeServer(_key)
+        _server.listen(_key)
+
+        def _on_new_conn():
+            conn = _server.nextPendingConnection()
+            if conn is None:
+                return
+
+            def _consume(c=conn):
+                data = bytes(c.readAll()).decode("utf-8", "ignore").strip()
+                c.disconnectFromServer()
+                win.raise_()
+                win.activateWindow()
+                if data:
+                    win._open_paths([p for p in data.split("\n") if p])
+
+            conn.readyRead.connect(_consume)
+        _server.newConnection.connect(_on_new_conn)
+
+    _argv_paths = [p for p in sys.argv[1:] if p and not p.startswith("-")]
+    if _argv_paths:
+        win._open_paths(_argv_paths)
     sys.exit(app.exec())
 
 

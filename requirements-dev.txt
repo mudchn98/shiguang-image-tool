@@ -1,0 +1,4 @@
+# 开发与校验依赖（发布运行只需要 requirements.txt）
+-r requirements.txt
+pytest>=8.0
+ruff>=0.6
