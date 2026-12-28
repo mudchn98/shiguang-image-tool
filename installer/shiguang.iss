@@ -9,6 +9,10 @@
 ;   <PayloadDir>\_internal\...        ← Python 运行时 + PySide6/Qt 插件 + onnxruntime
 ;   <PayloadDir>\_internal\models\... ← 仅当 IncludeModels=1 时需要
 ;
+; 模型分发范围（许可结论）：只随包分发 birefnet 与 u2net 两个模型。
+; RMBG-1.4 不随安装包/绿色版分发，即使载荷里存在也会被本脚本排除；
+; 程序保留 rmbg 本地加载分支，用户自行放入 _internal\models\rmbg 时生效。
+;
 ; 与程序的约定（不要在本脚本里破坏）：
 ;   * main_qt.py 的 _data_dir() 以 “exe 所在目录” 作为数据目录，
 ;     即 {app}\.shiguang_ver 必须可写，否则首启更新弹窗会每次弹出。
@@ -106,8 +110,9 @@ Name: "custom"; Description: "自定义安装"; Flags: iscustom
 [Components]
 Name: "main"; Description: "{#AppName} 主程序"; Types: full compact custom; Flags: fixed
 #if IncludeModels
-; 模型是独立可选组件：取消勾选则完全不落盘，程序启动后 AI 功能给出“模型缺失”提示
-Name: "models"; Description: "AI 抠图模型（BiRefNet-Portrait，本地 ONNX，体积较大）"; Types: full
+; 模型是独立可选组件：取消勾选则完全不落盘，程序启动后 AI 功能给出“模型缺失”提示。
+; 只含 BiRefNet-Portrait 与 U²-Net 两个模型（RMBG-1.4 依许可要求不随包分发）。
+Name: "models"; Description: "AI 抠图模型（BiRefNet 主模型 + U²-Net 兜底，本地 ONNX，体积较大）"; Types: full
 #endif
 
 [Tasks]
@@ -125,15 +130,19 @@ Source: "{#PayloadDir}\*"; DestDir: "{app}"; \
     Flags: ignoreversion recursesubdirs createallsubdirs
 ; 说明文档与许可（版本日志供开始菜单查看；不参与 .shiguang_ver 判断）
 Source: "..\WHATSNEW.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 #if IncludeModels
+; 只装 birefnet 与 u2net：RMBG-1.4 依许可不随包分发（载荷里即便有也排除）
 Source: "{#PayloadDir}\_internal\models\*"; DestDir: "{app}\_internal\models"; \
+    Excludes: "rmbg\*,rmbg"; \
     Components: models; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif
 
 [Icons]
 Name: "{autoprograms}\{#AppName}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
 Name: "{autoprograms}\{#AppName}\版本更新日志"; Filename: "{sys}\notepad.exe"; Parameters: """{app}\WHATSNEW.md"""
+Name: "{autoprograms}\{#AppName}\第三方模型许可"; Filename: "{sys}\notepad.exe"; Parameters: """{app}\THIRD-PARTY-NOTICES.md"""
 Name: "{autoprograms}\{#AppName}\卸载 {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
 

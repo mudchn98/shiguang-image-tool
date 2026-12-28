@@ -6,9 +6,12 @@
 ; 独立注册卸载项；卸载模型包不会影响主程序，反之亦然。
 ;
 ; 载荷（由 main_qt.py 的加载顺序决定）：
-;   <ModelsDir>\birefnet\model.onnx     首选（1024 输入）
-;   <ModelsDir>\rmbg\model.onnx         兜底
-;   <ModelsDir>\u2net\u2net.onnx        回退
+;   <ModelsDir>\birefnet\model.onnx     主模型（1024 输入）  ← 随包分发
+;   <ModelsDir>\u2net\u2net.onnx        兜底模型（320 输入） ← 随包分发
+;
+; 许可结论：RMBG-1.4 不随安装包/绿色版分发，本包只带 birefnet 与 u2net；
+; 即使 ModelsDir 内存在 rmbg 子目录也会被排除。用户自行放入 _internal\models\rmbg 时
+; 程序仍会按 birefnet → rmbg → u2net 的顺序加载，该行为保留。
 ; ============================================================================
 
 #define AppName "拾光 AI 模型包"
@@ -75,7 +78,9 @@ Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 #endif
 
 [Files]
+; 只装 birefnet 与 u2net；RMBG-1.4 依许可不随包分发
 Source: "{#ModelsDir}\*"; DestDir: "{app}\_internal\models"; \
+    Excludes: "rmbg\*,rmbg"; \
     Flags: ignoreversion recursesubdirs createallsubdirs
 
 [UninstallDelete]

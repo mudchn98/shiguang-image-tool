@@ -24,16 +24,17 @@ A lightweight offline image viewer & editor: browse, collage, compress, annotate
 ## 技术
 
 Python + PySide6 (Qt) + Pillow + ONNX Runtime
-AI 主体分割模型：BiRefNet-Portrait（本地运行，无需联网），
-RMBG-1.4 作为模型缺失时的兜底；AI 去背景与证件照换背景共用同一分割模型。
+AI 主体分割模型：BiRefNet-Portrait（主模型，本地运行，无需联网），
+U²-Net 作为主模型缺失时的兜底；AI 去背景与证件照换背景共用同一分割模型。
 
 ## 目录结构
 
 ```
-拾光5.2.exe          主程序（免安装，双击即用）
-_internal/           运行库与模型（_internal/models/birefnet、_internal/models/rmbg）
-README.md            本文件
-WHATSNEW.md          版本更新日志
+拾光5.2.exe               主程序（免安装，双击即用）
+_internal/                运行库与模型（_internal/models/birefnet、_internal/models/u2net）
+README.md                 本文件
+WHATSNEW.md               版本更新日志
+THIRD-PARTY-NOTICES.md    第三方模型许可声明（MIT / Apache-2.0 全文与归属）
 ```
 
 首次运行会在 exe 同目录生成 `.shiguang_ver` 版本标记文件，用于判断是否弹出更新说明。
@@ -41,5 +42,9 @@ WHATSNEW.md          版本更新日志
 ## 版权
 
 本项目采用 [MIT License](LICENSE) 开源协议：可自由使用、复制、修改、分发，只需保留版权声明。
+
+随包分发的第三方模型（BiRefNet 为 MIT、U²-Net 为 Apache-2.0）的许可全文与归属见
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。RMBG-1.4 不随包分发，程序保留其本地加载分支，
+用户自行放入 `_internal/models/rmbg/model.onnx` 时生效，相关许可由使用者自行遵守。
 
 反馈：shiguang.app@qq.com
