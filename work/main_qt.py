@@ -2287,6 +2287,8 @@ class EditPage(QWidget):
         # 证件照换背景：默认标准蓝
         self.id_bg_color = "#438EDB"
         self.id_chip_buttons = []
+        # 上次载入/保存时的编辑结果指纹，用于判断是否有未保存改动
+        self._saved_state = (b"", ())
         lay = QVBoxLayout(self)
         lay.setContentsMargins(16, 14, 16, 14)
         lay.setSpacing(12)
@@ -2542,6 +2544,7 @@ class EditPage(QWidget):
             self._applied_angle = 0
             self.angle_slider.setValue(0)
             self._refresh()
+            self._mark_saved()
             self.info_label.setText(f"{os.path.basename(path)}  {img.width}×{img.height}")
             self.app.set_status(f"已打开: {os.path.basename(path)}")
         except Exception as e:
@@ -2596,6 +2599,20 @@ class EditPage(QWidget):
     def _snapshot(self):
         """撤销快照同时包含底图与水印，避免撤销后水印位置/存在性错乱"""
         return (self.base.copy(), [dict(w) for w in self.wm_items])
+
+    def _state_bytes(self):
+        """把底图与全部水印压成可比较的指纹，用于判断是否有未保存改动"""
+        if self.base is None:
+            return (b"", ())
+        wms = tuple((w["x"], w["y"], w.get("type"), w["img"].tobytes()) for w in self.wm_items)
+        return (self.base.tobytes(), wms)
+
+    def _mark_saved(self):
+        self._saved_state = self._state_bytes()
+
+    def has_unsaved_changes(self):
+        """编辑页当前结果与上次载入/保存时是否不同"""
+        return self.base is not None and self._state_bytes() != self._saved_state
 
     def _restore_snapshot(self, snap):
         img, wms = snap
@@ -2957,27 +2974,30 @@ class EditPage(QWidget):
 
     def _save(self):
         log.info("点击保存")
-        if self.base is None: return
+        if self.base is None: return False
         # 默认定位到图片打开时所在的目录，而不是程序所在目录
         default = self.file_path if self.file_path else "edited.png"
         path, _ = QFileDialog.getSaveFileName(self, "保存图片", default, "PNG (*.png);;JPEG (*.jpg)")
-        if path:
-            img = self.base.copy()
-            for wm in self.wm_items:
-                overlay = Image.new("RGBA", img.size, (0,0,0,0))
-                overlay.paste(wm["img"], (wm["x"], wm["y"]), wm["img"])
-                img = Image.alpha_composite(img, overlay)
-            ext = os.path.splitext(path)[1].lower()
-            if ext in (".jpg", ".jpeg", ".bmp"):
-                flat = Image.new("RGB", img.size, (255,255,255))
-                flat.paste(img, mask=img.split()[3])
-                if ext == ".bmp":
-                    flat.save(path)
-                else:
-                    flat.save(path, quality=95)
+        if not path:
+            return False
+        img = self.base.copy()
+        for wm in self.wm_items:
+            overlay = Image.new("RGBA", img.size, (0,0,0,0))
+            overlay.paste(wm["img"], (wm["x"], wm["y"]), wm["img"])
+            img = Image.alpha_composite(img, overlay)
+        ext = os.path.splitext(path)[1].lower()
+        if ext in (".jpg", ".jpeg", ".bmp"):
+            flat = Image.new("RGB", img.size, (255,255,255))
+            flat.paste(img, mask=img.split()[3])
+            if ext == ".bmp":
+                flat.save(path)
             else:
-                img.save(path)
-            self.app.set_status(f"已保存: {path}")
+                flat.save(path, quality=95)
+        else:
+            img.save(path)
+        self.app.set_status(f"已保存: {path}")
+        self._mark_saved()
+        return True
 
     def _copy_clipboard(self):
         """把当前编辑结果（含水印）复制到系统剪贴板"""
@@ -3454,6 +3474,37 @@ class MainWindow(QMainWindow):
                 "<p>• 修复压缩 / 批处理删除原图偶发失败、批处理覆盖选项不生效、批处理运行中界面卡死</p>"
                 "<p>• 修复编辑页数字输入框内容看不见、窗口较窄时出现横向滚动条、复选与单选选中后没有标记</p>"
                 "<p>• 编辑页保存默认定位到原图所在目录；默认浅色主题并记住手动切换；拼图 / 压缩 / 编辑页支持从资源管理器拖入图片</p>")
+
+    def closeEvent(self, event):
+        """关闭前拦截编辑页未保存的改动：保存 / 放弃 / 取消"""
+        edit_page = self.stack.widget(3)
+        if isinstance(edit_page, EditPage) and edit_page.has_unsaved_changes():
+            box = QMessageBox(self)
+            box.setWindowTitle("未保存的改动")
+            box.setIcon(QMessageBox.Warning)
+            box.setText("编辑页还有未保存的改动")
+            box.setInformativeText("关闭拾光前要保存这些改动吗？")
+            b_save = box.addButton("保存", QMessageBox.AcceptRole)
+            b_discard = box.addButton("放弃", QMessageBox.DestructiveRole)
+            b_cancel = box.addButton("取消", QMessageBox.RejectRole)
+            box.setDefaultButton(b_save)
+            box.setEscapeButton(b_cancel)
+            box.exec()
+            clicked = box.clickedButton()
+            if clicked is b_cancel:
+                event.ignore()
+                return
+            if clicked is b_save:
+                try:
+                    saved = edit_page._save()
+                except Exception as e:
+                    log.exception(f"关闭前保存失败: {e}")
+                    QMessageBox.warning(self, "保存失败", f"图片保存失败:\n{e}")
+                    saved = False
+                if not saved:
+                    event.ignore()
+                    return
+        super().closeEvent(event)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

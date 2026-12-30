@@ -27,6 +27,8 @@ work/models/
 *.tmp
 # 本地主题偏好记录
 .shiguang_theme
+# 首启更新弹窗用的版本标记（运行期生成）
+.shiguang_ver
 
 # ---------- 系统杂项 ----------
 .DS_Store

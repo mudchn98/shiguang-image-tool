@@ -178,12 +178,17 @@ def _extra_qss(skin_name, p):
 #SideBtn:checked {{
     background: {p['accent_soft']}; color: {p['accent']}; border: none;
 }}
+/* 药丸按钮：Qt 在 border-radius 大于按钮高度一半时会退化成直角，
+   所以半径 18px 必须配 ≥36px 的实际高度。
+   min-height 是内容高度：9px 内边距 + 1px 边框 + 16px 内容 = 36px。 */
 #TopBtn {{
     background: {p['surface']}; border: 1px solid {p['border']};
-    border-radius: 18px; padding: 9px 20px;
+    border-radius: 18px; padding: 9px 20px; min-height: 16px;
 }}
 #TopBtn:hover {{ border-color: {p['accent']}; color: {p['accent']}; background: {p['surface']}; }}
-#TopBtnPrimary {{ border-radius: 18px; }}
+/* 主按钮的竖直内边距原本是 8px，比次级按钮矮 2px，高度卡在 36px 以下就只剩直角，
+   这里与 #TopBtn 对齐成 9px，并同样用 min-height 把高度撑到 36px。 */
+#TopBtnPrimary {{ border-radius: 18px; padding: 9px 22px; min-height: 16px; }}
 #CollapsibleBtn {{ border-radius: 14px; }}
 #FileList::item:selected {{ background: {p['sel']}; color: {p['accent']}; }}
 """
