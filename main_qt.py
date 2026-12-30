@@ -10,7 +10,29 @@ def _data_dir():
     return os.path.dirname(os.path.abspath(__file__))
 
 
-APP_VERSION = "5.2"
+APP_VERSION = "5.4"
+THEME_FILE = ".shiguang_theme"
+
+
+def _load_saved_theme():
+    """读取用户上次选择的主题；无记录或记录无效时默认浅色"""
+    p = os.path.join(_data_dir(), THEME_FILE)
+    try:
+        with open(p, encoding="utf-8") as f:
+            t = f.read().strip()
+        if t in ("light", "dark"):
+            return t
+    except Exception:
+        pass
+    return "light"
+
+
+def _save_theme(theme):
+    try:
+        with open(os.path.join(_data_dir(), THEME_FILE), "w", encoding="utf-8") as f:
+            f.write(theme)
+    except Exception as e:
+        log.info(f"保存主题失败: {e}")
 
 
 LOG_DIR = os.path.join(os.path.expanduser("~"), "拾光日志")
@@ -28,18 +50,19 @@ from PySide6.QtWidgets import (
     QFileDialog, QFrame, QStatusBar, QSizePolicy, QStackedWidget,
     QMenu, QMessageBox, QInputDialog, QSlider, QSpinBox, QGridLayout,
     QScrollArea, QButtonGroup, QRadioButton, QCheckBox, QLineEdit,
-    QProgressBar, QGroupBox, QDialog, QComboBox, QAbstractSpinBox
+    QProgressBar, QGroupBox, QDialog, QComboBox, QAbstractSpinBox, QAbstractItemView
 )
-from PySide6.QtCore import Qt, QSize, QPoint, QRect
+from PySide6.QtCore import Qt, QSize, QPoint, QRect, QEvent, Signal
 from PySide6.QtGui import (
     QIcon, QPixmap, QAction, QImage, QPainter, QPen, QColor, QBrush,
     QLinearGradient, QRadialGradient, QPalette, QPainterPath, QPolygonF, QFont
 )
-from PySide6.QtCore import Qt, QSize, QPoint, QRect, QPointF, QRectF, QEasingCurve, QPropertyAnimation, QTimer
+from PySide6.QtCore import Qt, QSize, QPoint, QRect, QPointF, QRectF, QEasingCurve, QPropertyAnimation, QTimer, QEvent
 from PySide6.QtWidgets import QGraphicsDropShadowEffect, QGraphicsBlurEffect, QFrame
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 import io
 import math
+import ui_skins
 
 def _app_icon_path():
     """在 exe 目录、_MEIPASS、源码目录里依次查找 icon.ico，避免换目录启动时图标丢失"""
@@ -59,6 +82,48 @@ def _app_icon_path():
 
 
 # ═══════════════════════════════════════════════════════════
+# 窗口根层 — 内容区四周的柔和投影
+# ═══════════════════════════════════════════════════════════
+class WindowRoot(QWidget):
+    """窗口根层：内容区外留 SHADOW 边距，边距内用多层圆角描边模拟投影"""
+    SHADOW = 8           # 边距宽度 = 投影厚度（缩短到原 14px 的一半左右）
+    RADIUS = 12          # 与 GlassBackground 的圆角保持一致
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._theme = "dark"
+        self._margin = self.SHADOW
+        self.setAutoFillBackground(False)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+
+    def set_theme(self, theme):
+        self._theme = theme
+        self.update()
+
+    def set_margin(self, m):
+        if self._margin != m:
+            self._margin = m
+            self.update()
+
+    def paintEvent(self, event):
+        m = self._margin
+        if m <= 0:
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        inner = QRectF(m, m, self.width() - 2 * m, self.height() - 2 * m)
+        # 由外向内叠加极淡的黑色圆角块：越靠近内容区叠加层数越多，形成柔和扩散
+        step = 4 if self._theme == "dark" else 6
+        for i in range(m, 0, -1):
+            path = QPainterPath()
+            path.addRoundedRect(inner.adjusted(-i, -i, i, i), self.RADIUS + i, self.RADIUS + i)
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(0, 0, 0, step))
+            painter.drawPath(path)
+        painter.end()
+
+
+# ═══════════════════════════════════════════════════════════
 # 玻璃背景组件 — 绘制大椭圆渐变光晕
 # ═══════════════════════════════════════════════════════════
 class GlassBackground(QWidget):
@@ -67,19 +132,7 @@ class GlassBackground(QWidget):
         super().__init__(parent)
         self.setAutoFillBackground(False)
         self._theme = "dark"
-        self._flat_color = None   # 实验皮肤：纯色背景（关闭光晕），None=沿用玻璃渐变
-        self._orbs_dark = [
-            {"x": 0.15, "y": 0.20, "rx": 380, "ry": 280, "color": QColor(111, 111, 255, 50)},
-            {"x": 0.85, "y": 0.75, "rx": 320, "ry": 240, "color": QColor(39, 210, 191, 35)},
-            {"x": 0.50, "y": 0.50, "rx": 500, "ry": 350, "color": QColor(75, 63, 227, 25)},
-            {"x": 0.75, "y": 0.15, "rx": 250, "ry": 200, "color": QColor(138, 43, 226, 30)},
-        ]
-        self._orbs_light = [
-            {"x": 0.15, "y": 0.20, "rx": 380, "ry": 280, "color": QColor(111, 111, 255, 28)},
-            {"x": 0.85, "y": 0.75, "rx": 320, "ry": 240, "color": QColor(39, 210, 191, 22)},
-            {"x": 0.50, "y": 0.50, "rx": 500, "ry": 350, "color": QColor(75, 63, 227, 15)},
-            {"x": 0.75, "y": 0.15, "rx": 250, "ry": 200, "color": QColor(138, 43, 226, 18)},
-        ]
+        self._flat_color = None   # 可选的纯色覆盖，None 时按主题取默认底色
 
     def set_theme(self, theme):
         self._theme = theme
@@ -94,64 +147,23 @@ class GlassBackground(QWidget):
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
-        painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
 
         w = self.width()
         h = self.height()
         r = 12.0
 
-        # 纯色平涂（实验皮肤）：直接填充后只描圆角边框，不画光晕
+        # 纯色平涂：整块底色 + 圆角裁剪 + 1px 细边框，不画渐变与光晕
         if self._flat_color:
-            painter.fillRect(self.rect(), QColor(self._flat_color))
-            clip_path = QPainterPath()
-            clip_path.addRoundedRect(QRectF(0, 0, w, h), r, r)
-            painter.setClipPath(clip_path)
-            painter.setPen(QPen(QColor(0, 0, 0, 18), 1))
-            painter.setBrush(Qt.NoBrush)
-            painter.drawPath(clip_path)
-            painter.end()
-            return
-
-        if self._theme == "dark":
-            base_grad = QLinearGradient(0, 0, 0, h)
-            base_grad.setColorAt(0, QColor("#08081a"))
-            base_grad.setColorAt(0.5, QColor("#0c0c24"))
-            base_grad.setColorAt(1, QColor("#0a0a1e"))
-            painter.fillRect(self.rect(), base_grad)
-            orbs = self._orbs_dark
-            border_color = QColor(255, 255, 255, 20)
+            base = QColor(self._flat_color)
         else:
-            base_grad = QLinearGradient(0, 0, 0, h)
-            base_grad.setColorAt(0, QColor("#f4f5fa"))
-            base_grad.setColorAt(0.5, QColor("#eceef5"))
-            base_grad.setColorAt(1, QColor("#f0f1f6"))
-            painter.fillRect(self.rect(), base_grad)
-            orbs = self._orbs_light
-            border_color = QColor(0, 0, 0, 30)
+            base = QColor("#16181c") if self._theme == "dark" else QColor("#f5f6f8")
+        painter.fillRect(self.rect(), base)
 
         clip_path = QPainterPath()
         clip_path.addRoundedRect(QRectF(0, 0, w, h), r, r)
         painter.setClipPath(clip_path)
 
-        painter.setPen(Qt.NoPen)
-        for orb in orbs:
-            cx = int(w * orb["x"])
-            cy = int(h * orb["y"])
-            rx = orb["rx"]
-            ry = orb["ry"]
-            color = orb["color"]
-
-            for i in range(6):
-                scale = 1.0 - i * 0.12
-                alpha = int(color.alpha() * (0.15 + i * 0.15))
-                if alpha > 255:
-                    alpha = 255
-                grad = QRadialGradient(QPointF(cx, cy), max(rx, ry) * scale)
-                grad.setColorAt(0, QColor(color.red(), color.green(), color.blue(), alpha))
-                grad.setColorAt(1, QColor(color.red(), color.green(), color.blue(), 0))
-                painter.setBrush(QBrush(grad))
-                painter.drawEllipse(QPointF(cx, cy), rx * scale, ry * scale)
-
+        border_color = QColor(255, 255, 255, 45) if self._theme == "dark" else QColor(0, 0, 0, 90)
         painter.setPen(QPen(border_color, 1))
         painter.setBrush(Qt.NoBrush)
         painter.drawPath(clip_path)
@@ -171,63 +183,18 @@ class GlassPanel(QFrame):
         self.setObjectName("GlassPanel")
 
     def paintEvent(self, event):
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing, True)
-
-        w = self.width()
-        h = self.height()
-        radius = 12.0
-
-        # 玻璃面 — 半透明白色
-        glass_color = QColor(255, 255, 255, int(self._opacity * 255))
-        path = QPainterPath()
-        path.addRoundedRect(QRectF(1, 1, w - 2, h - 2), radius, radius)
-        painter.fillPath(path, glass_color)
-
-        # 内边框高光（顶部更亮）
-        border_grad = QLinearGradient(0, 0, 0, h)
-        border_grad.setColorAt(0, QColor(255, 255, 255, 40))
-        border_grad.setColorAt(0.5, QColor(255, 255, 255, 15))
-        border_grad.setColorAt(1, QColor(255, 255, 255, 5))
-        painter.setPen(QPen(QBrush(border_grad), 1))
-        painter.drawPath(path)
-
-        painter.end()
+        # 扁平风格：外观完全交给 QSS 的 #GlassPanel 规则
+        super().paintEvent(event)
 
 
 # ═══════════════════════════════════════════════════════════
 # 动画按钮 — hover 时平滑过渡
 # ═══════════════════════════════════════════════════════════
 class AnimatedButton(QPushButton):
-    """hover 时图形效果平滑过渡"""
+    """hover 反馈由 QSS 的颜色变化提供，不再使用投影动画"""
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self._shadow = QGraphicsDropShadowEffect()
-        self._shadow.setBlurRadius(0)
-        self._shadow.setColor(QColor(111, 111, 255, 0))
-        self._shadow.setOffset(0, 2)
-        self.setGraphicsEffect(self._shadow)
-        self._anim = None
         self.setCursor(Qt.PointingHandCursor)
-
-    def enterEvent(self, event):
-        super().enterEvent(event)
-        self._animate_shadow(12, QColor(111, 111, 255, 60))
-
-    def leaveEvent(self, event):
-        super().leaveEvent(event)
-        self._animate_shadow(0, QColor(111, 111, 255, 0))
-
-    def _animate_shadow(self, target_blur, target_color):
-        if self._anim:
-            self._anim.stop()
-        self._anim = QPropertyAnimation(self._shadow, b"blurRadius")
-        self._anim.setDuration(200)
-        self._anim.setStartValue(self._shadow.blurRadius())
-        self._anim.setEndValue(target_blur)
-        self._anim.setEasingCurve(QEasingCurve.OutCubic)
-        self._shadow.setColor(target_color)
-        self._anim.start()
 
 
 # ═══════════════════════════════════════════════════════════
@@ -235,38 +202,41 @@ class AnimatedButton(QPushButton):
 # ═══════════════════════════════════════════════════════════
 THEME_COLORS = {
     "dark": {
-        "text_primary": "rgba(255,255,255,0.9)",
-        "text_secondary": "rgba(255,255,255,0.55)",
-        "text_hint": "rgba(255,255,255,0.35)",
-        "glass_bg": "rgba(255,255,255,0.03)",
-        "glass_border": "rgba(255,255,255,0.06)",
-        "glass_btn": "rgba(255,255,255,0.04)",
-        "glass_btn_border": "rgba(255,255,255,0.06)",
-        "menu_bg": "rgba(20,20,40,0.85)",
-        "log_bg": "rgba(255,255,255,0.03)",
-        "log_border": "rgba(255,255,255,0.08)",
-        "accent": "#8B8BFF",
+        "text_primary": "#e8eaed",
+        "text_secondary": "#9aa0a8",
+        "text_hint": "#6b7280",
+        "glass_bg": "#1e2126",
+        "glass_border": "#2c3036",
+        "glass_btn": "#23262c",
+        "glass_btn_border": "#2c3036",
+        "menu_bg": "#1e2126",
+        "log_bg": "#16181c",
+        "log_border": "#2c3036",
+        "accent": "#5b8ff9",
     },
     "light": {
-        "text_primary": "rgba(0,0,0,0.8)",
-        "text_secondary": "rgba(0,0,0,0.5)",
-        "text_hint": "rgba(0,0,0,0.3)",
-        "glass_bg": "rgba(255,255,255,0.5)",
-        "glass_border": "rgba(0,0,0,0.06)",
-        "glass_btn": "rgba(255,255,255,0.6)",
-        "glass_btn_border": "rgba(0,0,0,0.06)",
-        "menu_bg": "rgba(255,255,255,0.92)",
-        "log_bg": "rgba(255,255,255,0.5)",
-        "log_border": "rgba(0,0,0,0.06)",
-        "accent": "#5B5BFF",
+        "text_primary": "#1d1f23",
+        "text_secondary": "#6b7280",
+        "text_hint": "#9aa0a8",
+        "glass_bg": "#ffffff",
+        "glass_border": "#e3e6eb",
+        "glass_btn": "#ffffff",
+        "glass_btn_border": "#e3e6eb",
+        "menu_bg": "#ffffff",
+        "log_bg": "#f5f6f8",
+        "log_border": "#e3e6eb",
+        "accent": "#2f6fec",
     },
 }
 
 def tc(key):
-    """获取当前主题颜色值"""
+    """获取当前主题颜色值（优先跟随当前视觉方案的配色）"""
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance()
     theme = getattr(app, "_current_theme", "dark") if app else "dark"
+    pal = ui_skins.SKINS.get(ui_skins.DEFAULT_SKIN, {}).get(theme)
+    if pal and key in pal:
+        return pal[key]
     return THEME_COLORS.get(theme, THEME_COLORS["dark"]).get(key, "")
 
 
@@ -405,10 +375,11 @@ def build_qss(theme="dark"):
         return QSS_LIGHT
 
 QSS_DARK = """
-/* ═══════════════════════════════════════════════════════
-   拾光 5.1 — Glassmorphism 2.0 Dark Theme
-   深色基底 + 玻璃面板 + 紫青色调 + 微交互
-   ═══════════════════════════════════════════════════════ */
+/* ============================================================
+   拾光 — 清爽扁平主题（深色）
+   视觉规则：冷灰底 + 卡片 + 1px 细边框 + 单一蓝主色
+   无渐变、无投影、无玻璃拟态
+   ============================================================ */
 
 QMainWindow { background: transparent; }
 QPushButton { border: 1px solid transparent; outline: none; font-family: "Microsoft YaHei UI", "PingFang SC", sans-serif; }
@@ -421,7 +392,7 @@ QPushButton { border: 1px solid transparent; outline: none; font-family: "Micros
     max-height: 40px;
 }
 #TitleLabel {
-    color: rgba(255, 255, 255, 0.7);
+    color: #e8eaed;
     font-size: 14px;
     font-weight: 600;
     padding-left: 14px;
@@ -430,7 +401,7 @@ QPushButton { border: 1px solid transparent; outline: none; font-family: "Micros
     background: transparent;
     border: none;
     border-radius: 6px;
-    color: rgba(255, 255, 255, 0.6);
+    color: #9aa0a8;
     font-size: 14px;
     min-width: 40px;
     max-width: 40px;
@@ -439,17 +410,17 @@ QPushButton { border: 1px solid transparent; outline: none; font-family: "Micros
 }
 #WinBtn:hover {
     background: rgba(255, 255, 255, 0.08);
-    color: rgba(255, 255, 255, 0.9);
+    color: #e8eaed;
 }
 #WinBtnClose:hover {
-    background: #E53935;
-    color: #FFFFFF;
+    background: #d93838;
+    color: #ffffff;
 }
 
-/* ── 玻璃面板通用 ── */
+/* ── 面板 ── */
 #GlassPanel {
-    background: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #1e2126;
+    border: 1px solid #2c3036;
     border-radius: 12px;
 }
 
@@ -458,534 +429,235 @@ QPushButton { border: 1px solid transparent; outline: none; font-family: "Micros
     text-align: left;
     font-weight: 600;
     padding: 10px 12px;
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid #2c3036;
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.04);
-    color: rgba(255, 255, 255, 0.85);
+    background: #1e2126;
+    color: #e8eaed;
     font-size: 13px;
+}
+#CollapsibleBtn:hover {
+    background: #23262c;
+    border-color: #3a3f47;
 }
 
 /* ── 编辑页专用 ── */
-#InfoLabel { color: rgba(255, 255, 255, 0.55); }
-#ColorBtn { border-radius: 10px; border: 1px solid rgba(128, 128, 128, 0.3); }
+#InfoLabel { color: #9aa0a8; }
+#ColorBtn { border-radius: 10px; border: 1px solid #2c3036; }
 #LogText {
     font-family: "Cascadia Code", Consolas, monospace;
     font-size: 12px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #16181c;
+    border: 1px solid #2c3036;
     border-radius: 10px;
-    color: rgba(255, 255, 255, 0.7);
+    color: #c9ced6;
 }
 
 /* ── 通用标签 ── */
-#SectionLabel { font-weight: 600; color: rgba(255, 255, 255, 0.9); }
-#SecondaryLabel { color: rgba(255, 255, 255, 0.55); font-size: 13px; }
-#HintLabel { color: rgba(255, 255, 255, 0.35); font-size: 12px; }
+#SectionLabel { font-weight: 600; color: #e8eaed; }
+#SecondaryLabel { color: #9aa0a8; font-size: 13px; }
+#HintLabel { color: #6b7280; font-size: 12px; }
 #CanvasLabel {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: #16181c;
+    border: 1px solid #2c3036;
     border-radius: 10px;
 }
 
-/* ── 滚动区域 viewport 透明 ── */
-QScrollArea { border: none; background: transparent; }
-QScrollArea > QWidget > QWidget { background: transparent; }
-#CollapsibleContent { background: transparent; border: none; }
-
-/* ── 侧边栏：深色玻璃面板 ── */
-#SideBar {
-    background: rgba(255, 255, 255, 0.03);
-    border-right: 1px solid rgba(255, 255, 255, 0.06);
-}
-#SideBtn {
-    text-align: left; padding: 10px 14px; border-radius: 10px;
-    background: transparent; color: rgba(255, 255, 255, 0.55);
-    font-size: 14px; font-weight: 500; margin: 3px 10px;
-    border: 1px solid transparent;
-}
-#SideBtn:hover {
-    background: rgba(255, 255, 255, 0.06);
-    color: rgba(255, 255, 255, 0.85);
-    border-color: rgba(255, 255, 255, 0.05);
-}
-#SideBtn:checked {
-    background: rgba(111, 111, 255, 0.12);
-    color: #8B8BFF;
-    font-weight: 600;
-    border: 1px solid rgba(111, 111, 255, 0.2);
-}
-
-/* ── 次按钮：玻璃描边按钮 ── */
-#TopBtn {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 10px; padding: 8px 18px;
-    color: rgba(255, 255, 255, 0.85); font-size: 13px; font-weight: 500;
-}
-#TopBtn:hover {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.18);
-}
-#TopBtn:pressed { background: rgba(255, 255, 255, 0.03); }
-
-/* ── 主按钮：紫色填充按钮 ── */
-#TopBtnPrimary {
-    background-color: #6F6FFF; border: 1px solid transparent;
-    border-radius: 10px; padding: 8px 22px;
-    color: #FFFFFF; font-weight: 600; font-size: 13px;
-}
-#TopBtnPrimary:hover { background-color: #5B5BFF; }
-#TopBtnPrimary:pressed { background-color: #4B4BE3; }
-
-/* ── 文件列表：玻璃卡片 ── */
-#FileList {
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 12px; padding: 8px; outline: none;
-}
-#FileList::item {
-    padding: 10px 12px; border-radius: 8px;
-    color: rgba(255, 255, 255, 0.85); font-size: 14px;
-    border: none; outline: none; margin: 2px 4px;
-}
-#FileList::item:selected {
-    background: rgba(111, 111, 255, 0.15);
-    color: #8B8BFF; border: none; outline: none;
-}
-#FileList::item:hover {
-    background: rgba(255, 255, 255, 0.04);
-    border: none; outline: none;
-}
-
-/* ── 预览区：深色画布 ── */
-#Preview {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 12px;
-    color: rgba(255, 255, 255, 0.35); font-size: 14px;
-}
-
-/* ── 状态栏 ── */
-QStatusBar {
-    background: #0a0a1e;
-    color: rgba(255, 255, 255, 0.88);
-    font-size: 12px;
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
-    padding: 4px 12px;
-}
-QStatusBar::item { border: none; }
-QStatusBar QLabel { color: rgba(255, 255, 255, 0.88); margin: 0 8px; }
-QStackedWidget { background: transparent; }
-
-/* ── 菜单：玻璃弹出层 ── */
-QMenu {
-    background: rgba(20, 20, 40, 0.85);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 12px; padding: 8px;
-}
-QMenu::item { padding: 8px 24px; border-radius: 8px; color: rgba(255, 255, 255, 0.85); font-size: 14px; }
-QMenu::item:selected { background: rgba(111, 111, 255, 0.15); color: #8B8BFF; }
-
-/* ── 分组框：玻璃容器 ── */
-QGroupBox {
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 12px;
-    margin-top: 16px; padding-top: 16px; padding: 12px;
-    font-weight: 600; color: rgba(255, 255, 255, 0.9);
-}
-QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 6px; color: rgba(255, 255, 255, 0.65); }
-
-QCheckBox, QRadioButton { color: rgba(255, 255, 255, 0.85); font-size: 14px; spacing: 8px; }
-QCheckBox::indicator, QRadioButton::indicator { width: 16px; height: 16px; }
-QRadioButton::indicator::unchecked { border: 2px solid rgba(255,255,255,0.2); border-radius: 9px; background: transparent; }
-QRadioButton::indicator::checked { border: 2px solid #6F6FFF; border-radius: 9px; background: #6F6FFF; }
-QCheckBox::indicator::unchecked { border: 2px solid rgba(255,255,255,0.2); border-radius: 4px; background: transparent; }
-QCheckBox::indicator::checked { border: 2px solid #6F6FFF; border-radius: 4px; background: #6F6FFF; }
-
-/* ── 输入框 ── */
-QLineEdit {
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 10px; padding: 6px 12px;
-    background: rgba(255, 255, 255, 0.05);
-    color: rgba(255, 255, 255, 0.9); font-size: 13px;
-    font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
-}
-QLineEdit:focus { border-color: #6F6FFF; background: rgba(255, 255, 255, 0.08); }
-QLineEdit::placeholder { color: rgba(255, 255, 255, 0.3); }
-
-/* ── 下拉框 ── */
-QComboBox {
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 10px; padding: 5px 12px;
-    background: rgba(255, 255, 255, 0.05);
-    color: rgba(255, 255, 255, 0.9); font-size: 13px;
-    font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
-}
-QComboBox:hover { border-color: rgba(255, 255, 255, 0.18); }
-QComboBox::drop-down { border: none; width: 24px; }
-QComboBox QAbstractItemView {
-    background: rgba(20, 20, 40, 0.85);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 10px; padding: 4px;
-    selection-background-color: rgba(111, 111, 255, 0.15);
-    selection-text-color: #8B8BFF; color: rgba(255, 255, 255, 0.85);
-}
-
-/* ── 进度条 ── */
-QProgressBar {
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 8px; text-align: center;
-    background: rgba(255, 255, 255, 0.03);
-    color: rgba(255, 255, 255, 0.6); height: 20px;
-}
-QProgressBar::chunk {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-        stop:0 #6F6FFF, stop:1 #27D2BF);
-    border-radius: 7px;
-}
-
-/* ── 滑块 ── */
-QSlider::groove:horizontal {
-    height: 4px; border-radius: 2px;
-    background: rgba(255, 255, 255, 0.08);
-}
-QSlider::sub-page:horizontal {
-    background: #6F6FFF; border-radius: 2px;
-}
-QSlider::handle:horizontal {
-    width: 14px; height: 14px; margin: -5px 0;
-    border-radius: 7px; background: #FFFFFF;
-    border: 2px solid #6F6FFF;
-}
-
-/* ── 滚动条 ── */
-QScrollBar:vertical { border: none; background: transparent; width: 6px; margin: 0; }
-QScrollBar::handle:vertical { background: rgba(255,255,255,0.1); border-radius: 3px; min-height: 30px; }
-QScrollBar::handle:vertical:hover { background: rgba(255,255,255,0.2); }
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
-QScrollBar:horizontal { border: none; background: transparent; height: 6px; margin: 0; }
-QScrollBar::handle:horizontal { background: rgba(255,255,255,0.1); border-radius: 3px; min-width: 30px; }
-QScrollBar::handle:horizontal:hover { background: rgba(255,255,255,0.2); }
-QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
-
-/* ── 文本编辑 ── */
-QTextEdit {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 8px;
-    color: rgba(255, 255, 255, 0.7);
-    font-family: "Cascadia Code", "Consolas", monospace; font-size: 12px;
-}
-
-/* ── SpinBox ── */
-QSpinBox {
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 10px; padding: 4px 10px;
-    background: rgba(255, 255, 255, 0.05);
-    color: rgba(255, 255, 255, 0.9); font-size: 13px;
-    font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
-}
-QSpinBox::up-button, QSpinBox::down-button {
-    border: none; background: transparent; width: 0px; height: 0px;
-}
-
-/* ── 通用标签 ── */
-QLabel { color: rgba(255, 255, 255, 0.85); }
-
-/* ── 工具提示 ── */
-QToolTip {
-    background: rgba(20, 20, 40, 0.9);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 6px; padding: 4px 8px;
-    color: rgba(255, 255, 255, 0.9); font-size: 12px;
-}
-
-/* ── 消息框 ── */
-QMessageBox { background: #12122a; }
-QMessageBox QLabel { color: rgba(255, 255, 255, 0.9); }
-"""
-
-QSS_LIGHT = """
-/* ═══════════════════════════════════════════════════════
-   拾光 5.1 — Glassmorphism 2.0 Light Theme
-   浅色基底 + 玻璃面板 + 紫青色调 + 微交互
-   ═══════════════════════════════════════════════════════ */
-
-QMainWindow { background: transparent; }
-QPushButton { border: 1px solid transparent; outline: none; font-family: "Microsoft YaHei UI", "PingFang SC", sans-serif; }
-
-/* ── 自定义标题栏 ── */
-#TitleBar {
-    background: transparent;
-    border: none;
-    min-height: 40px;
-    max-height: 40px;
-}
-#TitleLabel {
-    color: #1A1A1A;
-    font-size: 14px;
-    font-weight: 600;
-    padding-left: 14px;
-}
-#WinBtn, #WinBtnClose {
-    background: transparent;
-    border: none;
-    border-radius: 6px;
-    color: #4A4A4A;
-    font-size: 14px;
-    min-width: 40px;
-    max-width: 40px;
-    min-height: 32px;
-    max-height: 32px;
-}
-#WinBtn:hover {
-    background: rgba(0, 0, 0, 0.12);
-    color: #1A1A1A;
-}
-#WinBtnClose:hover {
-    background: #E53935;
-    color: #FFFFFF;
-}
-
-/* ── 玻璃面板通用 ── */
-#GlassPanel {
-    background: transparent;
-    border: 1px solid rgba(0, 0, 0, 0.12);
-    border-radius: 12px;
-}
-
-/* ── 可折叠面板按钮 ── */
-#CollapsibleBtn {
-    text-align: left;
-    font-weight: 600;
-    padding: 10px 12px;
-    border: 1px solid rgba(0, 0, 0, 0.12);
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.6);
-    color: #1A1A1A;
-    font-size: 13px;
-}
-
-/* ── 编辑页专用 ── */
-#InfoLabel { color: #4A4A4A; }
-#ColorBtn { border-radius: 10px; border: 1px solid rgba(128, 128, 128, 0.3); }
-#LogText {
-    font-family: "Cascadia Code", Consolas, monospace;
-    font-size: 12px;
-    background: rgba(255, 255, 255, 0.5);
-    border: 1px solid rgba(0, 0, 0, 0.12);
-    border-radius: 10px;
-    color: #333333;
-}
-
-/* ── 通用标签 ── */
-#SectionLabel { font-weight: 600; color: #1A1A1A; }
-#SecondaryLabel { color: #4A4A4A; font-size: 13px; }
-#HintLabel { color: #6B6B6B; font-size: 12px; }
-#CanvasLabel {
-    background: rgba(255, 255, 255, 0.5);
-    border: 1px solid rgba(0, 0, 0, 0.12);
-    border-radius: 10px;
-}
-
-/* ── 滚动区域 viewport 透明 ── */
+/* ── 滚动区域 ── */
 QScrollArea { border: none; background: transparent; }
 QScrollArea > QWidget > QWidget { background: transparent; }
 #CollapsibleContent { background: transparent; border: none; }
 
 /* ── 侧边栏 ── */
 #SideBar {
-    background: rgba(255, 255, 255, 0.5);
-    border-right: 1px solid rgba(0, 0, 0, 0.10);
+    background: #1a1c20;
+    border-right: 1px solid #2c3036;
 }
 #SideBtn {
-    text-align: left; padding: 10px 14px; border-radius: 10px;
-    background: transparent; color: #1A1A1A;
+    text-align: left; padding: 10px 14px; border-radius: 8px;
+    background: transparent; color: #9aa0a8;
     font-size: 14px; font-weight: 500; margin: 3px 10px;
     border: 1px solid transparent;
 }
 #SideBtn:hover {
-    background: rgba(0, 0, 0, 0.08);
-    color: #1A1A1A;
-    border-color: rgba(0, 0, 0, 0.06);
+    background: #23262c;
+    color: #e8eaed;
 }
 #SideBtn:checked {
-    background: rgba(111, 111, 255, 0.1);
-    color: #5B5BFF;
+    background: #1e2126;
+    color: #e8eaed;
     font-weight: 600;
-    border: 1px solid rgba(111, 111, 255, 0.2);
+    border: 1px solid #2c3036;
 }
 
-/* ── 次按钮 ── */
+/* ── 次按钮：描边按钮 ── */
 #TopBtn {
-    background: rgba(255, 255, 255, 0.6);
-    border: 1px solid rgba(0, 0, 0, 0.14);
-    border-radius: 10px; padding: 8px 18px;
-    color: #1A1A1A; font-size: 13px; font-weight: 500;
+    background: transparent;
+    border: 1px solid #2c3036;
+    border-radius: 8px; padding: 8px 18px;
+    color: #e8eaed; font-size: 13px; font-weight: 500;
 }
 #TopBtn:hover {
-    background: rgba(255, 255, 255, 0.9);
-    border-color: rgba(0, 0, 0, 0.15);
+    background: #23262c;
+    border-color: #3a3f47;
 }
-#TopBtn:pressed { background: rgba(0, 0, 0, 0.06); }
+#TopBtn:pressed { background: #1a1c20; }
 
-/* ── 主按钮 ── */
+/* ── 主按钮：蓝色填充 ── */
 #TopBtnPrimary {
-    background-color: #6F6FFF; border: 1px solid transparent;
-    border-radius: 10px; padding: 8px 22px;
-    color: #FFFFFF; font-weight: 600; font-size: 13px;
+    background-color: #5b8ff9; border: 1px solid transparent;
+    border-radius: 8px; padding: 8px 22px;
+    color: #ffffff; font-weight: 600; font-size: 13px;
 }
-#TopBtnPrimary:hover { background-color: #5B5BFF; }
-#TopBtnPrimary:pressed { background-color: #4B4BE3; }
+#TopBtnPrimary:hover { background-color: #4a7ee8; }
+#TopBtnPrimary:pressed { background-color: #3d6cd0; }
+#TopBtnPrimary:disabled { background-color: #2c3036; color: #6b7280; }
 
 /* ── 文件列表 ── */
 #FileList {
-    background: rgba(255, 255, 255, 0.5);
-    border: 1px solid rgba(0, 0, 0, 0.12);
+    background: #1e2126;
+    border: 1px solid #2c3036;
     border-radius: 12px; padding: 8px; outline: none;
 }
 #FileList::item {
     padding: 10px 12px; border-radius: 8px;
-    color: #1A1A1A; font-size: 14px;
+    color: #e8eaed; font-size: 14px;
     border: none; outline: none; margin: 2px 4px;
 }
 #FileList::item:selected {
-    background: rgba(111, 111, 255, 0.12);
-    color: #5B5BFF; border: none; outline: none;
+    background: #1f2a40;
+    color: #5b8ff9; border: none; outline: none;
 }
 #FileList::item:hover {
-    background: rgba(0, 0, 0, 0.06);
+    background: #23262c;
     border: none; outline: none;
 }
 
 /* ── 预览区 ── */
 #Preview {
-    background: rgba(255, 255, 255, 0.4);
-    border: 1px solid rgba(0, 0, 0, 0.12);
+    background: #1e2126;
+    border: 1px solid #2c3036;
     border-radius: 12px;
-    color: #9A9A9A; font-size: 14px;
+    color: #6b7280; font-size: 14px;
 }
 
 /* ── 状态栏 ── */
 QStatusBar {
-    background: #f0f1f6;
-    color: #3A3A3A;
+    background: transparent;
+    color: #9aa0a8;
     font-size: 12px;
-    border-top: 1px solid rgba(0, 0, 0, 0.10);
+    border-top: 1px solid #2c3036;
     padding: 4px 12px;
 }
 QStatusBar::item { border: none; }
-QStatusBar QLabel { color: #3A3A3A; margin: 0 8px; }
+QStatusBar QLabel { color: #9aa0a8; margin: 0 8px; }
 QStackedWidget { background: transparent; }
 
 /* ── 菜单 ── */
 QMenu {
-    background: rgba(255, 255, 255, 0.92);
-    border: 1px solid rgba(0, 0, 0, 0.14);
+    background: #1e2126;
+    border: 1px solid #2c3036;
     border-radius: 12px; padding: 8px;
 }
-QMenu::item { padding: 8px 24px; border-radius: 8px; color: #1A1A1A; font-size: 14px; }
-QMenu::item:selected { background: rgba(111, 111, 255, 0.12); color: #5B5BFF; }
+QMenu::item { padding: 8px 24px; border-radius: 8px; color: #e8eaed; font-size: 14px; }
+QMenu::item:selected { background: #1f2a40; color: #5b8ff9; }
 
 /* ── 分组框 ── */
 QGroupBox {
-    background: rgba(255, 255, 255, 0.5);
-    border: 1px solid rgba(0, 0, 0, 0.12);
+    background: #1e2126;
+    border: 1px solid #2c3036;
     border-radius: 12px;
     margin-top: 16px; padding-top: 16px; padding: 12px;
-    font-weight: 600; color: #1A1A1A;
+    font-weight: 600; color: #e8eaed;
 }
-QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 6px; color: #4A4A4A; }
+QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 6px; color: #9aa0a8; }
 
-QCheckBox, QRadioButton { color: #1A1A1A; font-size: 14px; spacing: 8px; }
+QCheckBox, QRadioButton { color: #e8eaed; font-size: 14px; spacing: 8px; }
 QCheckBox::indicator, QRadioButton::indicator { width: 16px; height: 16px; }
-QRadioButton::indicator::unchecked { border: 2px solid rgba(0,0,0,0.15); border-radius: 9px; background: transparent; }
-QRadioButton::indicator::checked { border: 2px solid #6F6FFF; border-radius: 9px; background: #6F6FFF; }
-QCheckBox::indicator::unchecked { border: 2px solid rgba(0,0,0,0.15); border-radius: 4px; background: transparent; }
-QCheckBox::indicator::checked { border: 2px solid #6F6FFF; border-radius: 4px; background: #6F6FFF; }
+QRadioButton::indicator::unchecked { border: 2px solid #3a3f47; border-radius: 9px; background: transparent; }
+QRadioButton::indicator::checked { border: 2px solid #5b8ff9; border-radius: 9px; background: #5b8ff9; }
+QCheckBox::indicator::unchecked { border: 2px solid #3a3f47; border-radius: 4px; background: transparent; }
+QCheckBox::indicator::checked { border: 2px solid #5b8ff9; border-radius: 4px; background: #5b8ff9; }
 
 /* ── 输入框 ── */
 QLineEdit {
-    border: 1px solid rgba(0, 0, 0, 0.1);
+    border: 1px solid #2c3036;
     border-radius: 10px; padding: 6px 12px;
-    background: rgba(255, 255, 255, 0.6);
-    color: #1A1A1A; font-size: 13px;
+    background: #16181c;
+    color: #e8eaed; font-size: 13px;
     font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
 }
-QLineEdit:focus { border-color: #6F6FFF; background: rgba(255, 255, 255, 0.9); }
-QLineEdit::placeholder { color: #9A9A9A; }
+QLineEdit:focus { border-color: #5b8ff9; background: #1a1d22; }
+QLineEdit::placeholder { color: #6b7280; }
 
 /* ── 下拉框 ── */
 QComboBox {
-    border: 1px solid rgba(0, 0, 0, 0.1);
+    border: 1px solid #2c3036;
     border-radius: 10px; padding: 5px 12px;
-    background: rgba(255, 255, 255, 0.6);
-    color: #1A1A1A; font-size: 13px;
+    background: #16181c;
+    color: #e8eaed; font-size: 13px;
     font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
 }
-QComboBox:hover { border-color: rgba(0, 0, 0, 0.18); }
+QComboBox:hover { border-color: #3a3f47; }
 QComboBox::drop-down { border: none; width: 24px; }
 QComboBox QAbstractItemView {
-    background: rgba(255, 255, 255, 0.95);
-    border: 1px solid rgba(0, 0, 0, 0.14);
+    background: #1e2126;
+    border: 1px solid #2c3036;
     border-radius: 10px; padding: 4px;
-    selection-background-color: rgba(111, 111, 255, 0.12);
-    selection-text-color: #5B5BFF; color: #1A1A1A;
+    selection-background-color: #1f2a40;
+    selection-text-color: #5b8ff9; color: #e8eaed;
 }
 
 /* ── 进度条 ── */
 QProgressBar {
-    border: 1px solid rgba(0, 0, 0, 0.12);
+    border: 1px solid #2c3036;
     border-radius: 8px; text-align: center;
-    background: rgba(0, 0, 0, 0.06);
-    color: #4A4A4A; height: 20px;
+    background: #1a1c20;
+    color: #9aa0a8; height: 20px;
 }
 QProgressBar::chunk {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-        stop:0 #6F6FFF, stop:1 #27D2BF);
+    background: #5b8ff9;
     border-radius: 7px;
 }
 
 /* ── 滑块 ── */
 QSlider::groove:horizontal {
     height: 4px; border-radius: 2px;
-    background: rgba(0, 0, 0, 0.14);
+    background: #2c3036;
 }
 QSlider::sub-page:horizontal {
-    background: #6F6FFF; border-radius: 2px;
+    background: #5b8ff9; border-radius: 2px;
 }
 QSlider::handle:horizontal {
     width: 14px; height: 14px; margin: -5px 0;
-    border-radius: 7px; background: #FFFFFF;
-    border: 2px solid #6F6FFF;
+    border-radius: 7px; background: #ffffff;
+    border: 2px solid #5b8ff9;
 }
 
 /* ── 滚动条 ── */
 QScrollBar:vertical { border: none; background: transparent; width: 6px; margin: 0; }
-QScrollBar::handle:vertical { background: rgba(0,0,0,0.1); border-radius: 3px; min-height: 30px; }
-QScrollBar::handle:vertical:hover { background: rgba(0,0,0,0.2); }
+QScrollBar::handle:vertical { background: rgba(255,255,255,0.14); border-radius: 3px; min-height: 30px; }
+QScrollBar::handle:vertical:hover { background: rgba(255,255,255,0.24); }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QScrollBar:horizontal { border: none; background: transparent; height: 6px; margin: 0; }
-QScrollBar::handle:horizontal { background: rgba(0,0,0,0.1); border-radius: 3px; min-width: 30px; }
-QScrollBar::handle:horizontal:hover { background: rgba(0,0,0,0.2); }
+QScrollBar::handle:horizontal { background: rgba(255,255,255,0.14); border-radius: 3px; min-width: 30px; }
+QScrollBar::handle:horizontal:hover { background: rgba(255,255,255,0.24); }
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
 
 /* ── 文本编辑 ── */
 QTextEdit {
-    background: rgba(255, 255, 255, 0.5);
-    border: 1px solid rgba(0, 0, 0, 0.12);
+    background: #16181c;
+    border: 1px solid #2c3036;
     border-radius: 8px;
-    color: #333333;
+    color: #c9ced6;
     font-family: "Cascadia Code", "Consolas", monospace; font-size: 12px;
 }
 
 /* ── SpinBox ── */
 QSpinBox {
-    border: 1px solid rgba(0, 0, 0, 0.1);
+    border: 1px solid #2c3036;
     border-radius: 10px; padding: 4px 10px;
-    background: rgba(255, 255, 255, 0.6);
-    color: #1A1A1A; font-size: 13px;
+    background: #16181c;
+    color: #e8eaed; font-size: 13px;
     font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
 }
 QSpinBox::up-button, QSpinBox::down-button {
@@ -993,19 +665,325 @@ QSpinBox::up-button, QSpinBox::down-button {
 }
 
 /* ── 通用标签 ── */
-QLabel { color: #1A1A1A; }
+QLabel { color: #e8eaed; }
 
 /* ── 工具提示 ── */
 QToolTip {
-    background: rgba(255, 255, 255, 0.95);
-    border: 1px solid rgba(0, 0, 0, 0.14);
+    background: #1e2126;
+    border: 1px solid #2c3036;
     border-radius: 6px; padding: 4px 8px;
-    color: #1A1A1A; font-size: 12px;
+    color: #e8eaed; font-size: 12px;
 }
 
 /* ── 消息框 ── */
-QMessageBox { background: #f4f5fa; }
-QMessageBox QLabel { color: #1A1A1A; }
+QMessageBox { background: #16181c; }
+QMessageBox QLabel { color: #e8eaed; }
+"""
+
+QSS_LIGHT = """
+/* ============================================================
+   拾光 — 清爽扁平主题（浅色）
+   视觉规则：冷灰底 + 白卡片 + 1px 细边框 + 单一蓝主色
+   无渐变、无投影、无玻璃拟态
+   ============================================================ */
+
+QMainWindow { background: transparent; }
+QPushButton { border: 1px solid transparent; outline: none; font-family: "Microsoft YaHei UI", "PingFang SC", sans-serif; }
+
+/* ── 自定义标题栏 ── */
+#TitleBar {
+    background: transparent;
+    border: none;
+    min-height: 40px;
+    max-height: 40px;
+}
+#TitleLabel {
+    color: #1d1f23;
+    font-size: 14px;
+    font-weight: 600;
+    padding-left: 14px;
+}
+#WinBtn, #WinBtnClose {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: #6b7280;
+    font-size: 14px;
+    min-width: 40px;
+    max-width: 40px;
+    min-height: 32px;
+    max-height: 32px;
+}
+#WinBtn:hover {
+    background: rgba(0, 0, 0, 0.06);
+    color: #1d1f23;
+}
+#WinBtnClose:hover {
+    background: #d93838;
+    color: #ffffff;
+}
+
+/* ── 面板 ── */
+#GlassPanel {
+    background: #ffffff;
+    border: 1px solid #e3e6eb;
+    border-radius: 12px;
+}
+
+/* ── 可折叠面板按钮 ── */
+#CollapsibleBtn {
+    text-align: left;
+    font-weight: 600;
+    padding: 10px 12px;
+    border: 1px solid #e3e6eb;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #1d1f23;
+    font-size: 13px;
+}
+#CollapsibleBtn:hover {
+    background: #fafbfc;
+    border-color: #d3d7de;
+}
+
+/* ── 编辑页专用 ── */
+#InfoLabel { color: #6b7280; }
+#ColorBtn { border-radius: 10px; border: 1px solid #e3e6eb; }
+#LogText {
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 12px;
+    background: #f5f6f8;
+    border: 1px solid #e3e6eb;
+    border-radius: 10px;
+    color: #3f4650;
+}
+
+/* ── 通用标签 ── */
+#SectionLabel { font-weight: 600; color: #1d1f23; }
+#SecondaryLabel { color: #6b7280; font-size: 13px; }
+#HintLabel { color: #9aa0a8; font-size: 12px; }
+#CanvasLabel {
+    background: #f5f6f8;
+    border: 1px solid #e3e6eb;
+    border-radius: 10px;
+}
+
+/* ── 滚动区域 ── */
+QScrollArea { border: none; background: transparent; }
+QScrollArea > QWidget > QWidget { background: transparent; }
+#CollapsibleContent { background: transparent; border: none; }
+
+/* ── 侧边栏 ── */
+#SideBar {
+    background: #eef0f4;
+    border-right: 1px solid #e3e6eb;
+}
+#SideBtn {
+    text-align: left; padding: 10px 14px; border-radius: 8px;
+    background: transparent; color: #6b7280;
+    font-size: 14px; font-weight: 500; margin: 3px 10px;
+    border: 1px solid transparent;
+}
+#SideBtn:hover {
+    background: #e5e8ee;
+    color: #1d1f23;
+}
+#SideBtn:checked {
+    background: #ffffff;
+    color: #1d1f23;
+    font-weight: 600;
+    border: 1px solid #e3e6eb;
+}
+
+/* ── 次按钮：描边按钮 ── */
+#TopBtn {
+    background: #ffffff;
+    border: 1px solid #e3e6eb;
+    border-radius: 8px; padding: 8px 18px;
+    color: #1d1f23; font-size: 13px; font-weight: 500;
+}
+#TopBtn:hover {
+    background: #fafbfc;
+    border-color: #d3d7de;
+}
+#TopBtn:pressed { background: #f0f2f5; }
+
+/* ── 主按钮：蓝色填充 ── */
+#TopBtnPrimary {
+    background-color: #2f6fec; border: 1px solid transparent;
+    border-radius: 8px; padding: 8px 22px;
+    color: #ffffff; font-weight: 600; font-size: 13px;
+}
+#TopBtnPrimary:hover { background-color: #2560d9; }
+#TopBtnPrimary:pressed { background-color: #1f4fc0; }
+#TopBtnPrimary:disabled { background-color: #e3e6eb; color: #9aa0a8; }
+
+/* ── 文件列表 ── */
+#FileList {
+    background: #ffffff;
+    border: 1px solid #e3e6eb;
+    border-radius: 12px; padding: 8px; outline: none;
+}
+#FileList::item {
+    padding: 10px 12px; border-radius: 8px;
+    color: #1d1f23; font-size: 14px;
+    border: none; outline: none; margin: 2px 4px;
+}
+#FileList::item:selected {
+    background: #e8effd;
+    color: #2f6fec; border: none; outline: none;
+}
+#FileList::item:hover {
+    background: #f5f6f8;
+    border: none; outline: none;
+}
+
+/* ── 预览区 ── */
+#Preview {
+    background: #ffffff;
+    border: 1px solid #e3e6eb;
+    border-radius: 12px;
+    color: #9aa0a8; font-size: 14px;
+}
+
+/* ── 状态栏 ── */
+QStatusBar {
+    background: transparent;
+    color: #6b7280;
+    font-size: 12px;
+    border-top: 1px solid #e3e6eb;
+    padding: 4px 12px;
+}
+QStatusBar::item { border: none; }
+QStatusBar QLabel { color: #6b7280; margin: 0 8px; }
+QStackedWidget { background: transparent; }
+
+/* ── 菜单 ── */
+QMenu {
+    background: #ffffff;
+    border: 1px solid #e3e6eb;
+    border-radius: 12px; padding: 8px;
+}
+QMenu::item { padding: 8px 24px; border-radius: 8px; color: #1d1f23; font-size: 14px; }
+QMenu::item:selected { background: #e8effd; color: #2f6fec; }
+
+/* ── 分组框 ── */
+QGroupBox {
+    background: #ffffff;
+    border: 1px solid #e3e6eb;
+    border-radius: 12px;
+    margin-top: 16px; padding-top: 16px; padding: 12px;
+    font-weight: 600; color: #1d1f23;
+}
+QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 6px; color: #6b7280; }
+
+QCheckBox, QRadioButton { color: #1d1f23; font-size: 14px; spacing: 8px; }
+QCheckBox::indicator, QRadioButton::indicator { width: 16px; height: 16px; }
+QRadioButton::indicator::unchecked { border: 2px solid #cdd2da; border-radius: 9px; background: transparent; }
+QRadioButton::indicator::checked { border: 2px solid #2f6fec; border-radius: 9px; background: #2f6fec; }
+QCheckBox::indicator::unchecked { border: 2px solid #cdd2da; border-radius: 4px; background: transparent; }
+QCheckBox::indicator::checked { border: 2px solid #2f6fec; border-radius: 4px; background: #2f6fec; }
+
+/* ── 输入框 ── */
+QLineEdit {
+    border: 1px solid #e3e6eb;
+    border-radius: 10px; padding: 6px 12px;
+    background: #f5f6f8;
+    color: #1d1f23; font-size: 13px;
+    font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+}
+QLineEdit:focus { border-color: #2f6fec; background: #ffffff; }
+QLineEdit::placeholder { color: #9aa0a8; }
+
+/* ── 下拉框 ── */
+QComboBox {
+    border: 1px solid #e3e6eb;
+    border-radius: 10px; padding: 5px 12px;
+    background: #f5f6f8;
+    color: #1d1f23; font-size: 13px;
+    font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+}
+QComboBox:hover { border-color: #d3d7de; }
+QComboBox::drop-down { border: none; width: 24px; }
+QComboBox QAbstractItemView {
+    background: #ffffff;
+    border: 1px solid #e3e6eb;
+    border-radius: 10px; padding: 4px;
+    selection-background-color: #e8effd;
+    selection-text-color: #2f6fec; color: #1d1f23;
+}
+
+/* ── 进度条 ── */
+QProgressBar {
+    border: 1px solid #e3e6eb;
+    border-radius: 8px; text-align: center;
+    background: #f0f2f5;
+    color: #6b7280; height: 20px;
+}
+QProgressBar::chunk {
+    background: #2f6fec;
+    border-radius: 7px;
+}
+
+/* ── 滑块 ── */
+QSlider::groove:horizontal {
+    height: 4px; border-radius: 2px;
+    background: #e3e6eb;
+}
+QSlider::sub-page:horizontal {
+    background: #2f6fec; border-radius: 2px;
+}
+QSlider::handle:horizontal {
+    width: 14px; height: 14px; margin: -5px 0;
+    border-radius: 7px; background: #ffffff;
+    border: 2px solid #2f6fec;
+}
+
+/* ── 滚动条 ── */
+QScrollBar:vertical { border: none; background: transparent; width: 6px; margin: 0; }
+QScrollBar::handle:vertical { background: rgba(0,0,0,0.12); border-radius: 3px; min-height: 30px; }
+QScrollBar::handle:vertical:hover { background: rgba(0,0,0,0.22); }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar:horizontal { border: none; background: transparent; height: 6px; margin: 0; }
+QScrollBar::handle:horizontal { background: rgba(0,0,0,0.12); border-radius: 3px; min-width: 30px; }
+QScrollBar::handle:horizontal:hover { background: rgba(0,0,0,0.22); }
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
+
+/* ── 文本编辑 ── */
+QTextEdit {
+    background: #f5f6f8;
+    border: 1px solid #e3e6eb;
+    border-radius: 8px;
+    color: #3f4650;
+    font-family: "Cascadia Code", "Consolas", monospace; font-size: 12px;
+}
+
+/* ── SpinBox ── */
+QSpinBox {
+    border: 1px solid #e3e6eb;
+    border-radius: 10px; padding: 4px 10px;
+    background: #f5f6f8;
+    color: #1d1f23; font-size: 13px;
+    font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+}
+QSpinBox::up-button, QSpinBox::down-button {
+    border: none; background: transparent; width: 0px; height: 0px;
+}
+
+/* ── 通用标签 ── */
+QLabel { color: #1d1f23; }
+
+/* ── 工具提示 ── */
+QToolTip {
+    background: #ffffff;
+    border: 1px solid #e3e6eb;
+    border-radius: 6px; padding: 4px 8px;
+    color: #1d1f23; font-size: 12px;
+}
+
+/* ── 消息框 ── */
+QMessageBox { background: #f5f6f8; }
+QMessageBox QLabel { color: #1d1f23; }
 """
 
 IMG_EXTS = ('.jpg', '.jpeg', '.png', '.bmp', '.webp', '.tiff', '.tif', '.gif', '.ico')
@@ -1015,18 +993,93 @@ COLLAGE_LAYOUTS = {
     "2张·竖排":      {"cols": 1, "rows": 2},
     "3张·横排":      {"cols": 3, "rows": 1},
     "3张·竖排":      {"cols": 1, "rows": 3},
-    "3张·L形":       {"cols": 2, "rows": 2, "special": "L3"},
+    # 左侧一张跨两行，右侧两张上下排列
+    "3张·L形":       {"cols": 2, "rows": 2,
+                      "cells": [(0, 0, 1, 2), (1, 0, 1, 1), (1, 1, 1, 1)]},
     "4张·田字格":    {"cols": 2, "rows": 2},
     "4张·横排":      {"cols": 4, "rows": 1},
-    "5张·L形":       {"cols": 2, "rows": 3, "special": "L4"},
-    "5张·2×3缺一":   {"cols": 3, "rows": 2, "special": "hole5"},
+    # 左上大图跨两行 + 右列两张 + 底部两张
+    "5张·L形":       {"cols": 2, "rows": 3,
+                      "cells": [(0, 0, 1, 2), (1, 0, 1, 1), (1, 1, 1, 1),
+                                (0, 2, 1, 1), (1, 2, 1, 1)]},
+    "5张·2×3缺一":   {"cols": 3, "rows": 2,
+                      "cells": [(0, 0, 1, 1), (1, 0, 1, 1), (2, 0, 1, 1),
+                                (0, 1, 1, 1), (1, 1, 1, 1)]},
     "6张·2×3":       {"cols": 3, "rows": 2},
     "6张·3×2":       {"cols": 2, "rows": 3},
     "9张·3×3":       {"cols": 3, "rows": 3},
 }
 
+
+def _collage_cells(cfg):
+    """返回 (cols, rows, cells)。cells 为 (col, row, colspan, rowspan)：
+    普通网格自动展开；L 形/缺角由 cells 显式描述。预览、出图、张数校验共用这一份定义。"""
+    cols, rows = cfg["cols"], cfg["rows"]
+    cells = cfg.get("cells")
+    if not cells:
+        cells = [(c, r, 1, 1) for r in range(rows) for c in range(cols)]
+    return cols, rows, cells
+
+
+def _collage_pixel_cells(cfg, cell_w, cell_h, spacing):
+    """把格子定义换算成像素矩形 [(x, y, w, h), ...]"""
+    _, _, cells = _collage_cells(cfg)
+    rects = []
+    for c, r, cs, rs in cells:
+        x = c * (cell_w + spacing)
+        y = r * (cell_h + spacing)
+        w = cs * cell_w + (cs - 1) * spacing
+        h = rs * cell_h + (rs - 1) * spacing
+        rects.append((x, y, w, h))
+    return rects
+
 def _is_image_file(path):
     return os.path.splitext(path)[1].lower() in IMG_EXTS
+
+
+def _dropped_image_paths(mime):
+    """从拖放数据里取出本地图片路径（忽略文件夹与非图片）"""
+    if not mime.hasUrls():
+        return []
+    paths = []
+    for url in mime.urls():
+        if not url.isLocalFile():
+            continue
+        p = url.toLocalFile()
+        if os.path.isfile(p) and _is_image_file(p):
+            paths.append(p)
+    return paths
+
+
+class DropListWidget(QListWidget):
+    """支持从资源管理器拖入图片的列表；拖入后发出 filesDropped(paths)"""
+
+    filesDropped = Signal(list)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAcceptDrops(True)
+        self.setDragDropMode(QAbstractItemView.DragDropMode.DropOnly)
+
+    def dragEnterEvent(self, event):
+        if _dropped_image_paths(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dragMoveEvent(self, event):
+        if _dropped_image_paths(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dropEvent(self, event):
+        paths = _dropped_image_paths(event.mimeData())
+        if paths:
+            self.filesDropped.emit(paths)
+            event.acceptProposedAction()
+        else:
+            event.ignore()
 
 # ─── 浏览页 ───
 class ViewerPage(QWidget):
@@ -1358,8 +1411,12 @@ class CollagePage(QWidget):
         # 图片列表
         list_label = QLabel("图片列表（点击添加）"); list_label.setObjectName("SectionLabel")
         left.addWidget(list_label)
-        self.img_list = QListWidget(); self.img_list.setObjectName("FileList")
+        self.img_list = DropListWidget(); self.img_list.setObjectName("FileList")
         self.img_list.setMaximumHeight(200)
+        # 点击列表空白处即可添加图片（与标题“（点击添加）”一致）
+        self.img_list.viewport().setCursor(Qt.PointingHandCursor)
+        self.img_list.viewport().installEventFilter(self)
+        self.img_list.filesDropped.connect(self._add_paths)
         left.addWidget(self.img_list)
         self.count_label = QLabel("已导入 0 张")
         self.count_label.setObjectName("SecondaryLabel")
@@ -1435,51 +1492,20 @@ class CollagePage(QWidget):
         b_copy.clicked.connect(self._copy_clipboard)
 
     def _make_layout_thumb(self, cfg):
-        """为布局生成一个小示意图（48x36）"""
-        cols, rows = cfg["cols"], cfg["rows"]
-        special = cfg.get("special")
+        """为布局生成一个小示意图（48x36），与出图共用同一套格子定义"""
+        cols, rows, cells = _collage_cells(cfg)
         W, H = 48, 36
         pad = 2
         thumb = Image.new('RGBA', (W, H), (0,0,0,0))
         draw = ImageDraw.Draw(thumb)
         cell_w = (W - pad * (cols + 1)) // cols
         cell_h = (H - pad * (rows + 1)) // rows
-        if special == "L3":
-            # 左大右二
-            cw = cell_w * 2 + pad
-            ch = cell_h * 2 + pad
-            x0, y0 = pad, pad
-            draw.rounded_rectangle([x0, y0, x0 + cw, y0 + ch], 3, fill=(111,111,255,180))
-            x1 = x0 + cw + pad
-            draw.rounded_rectangle([x1, y0, x1 + cell_w, y0 + cell_h], 3, fill=(111,111,255,120))
-            draw.rounded_rectangle([x1, y0 + cell_h + pad, x1 + cell_w, y0 + ch], 3, fill=(111,111,255,120))
-        elif special == "L4":
-            # 左大右四（右2x2）
-            cw = cell_w * 2 + pad
-            ch = cell_h * 3 + pad * 2
-            x0, y0 = pad, pad
-            draw.rounded_rectangle([x0, y0, x0 + cw, y0 + ch], 3, fill=(111,111,255,180))
-            x1 = x0 + cw + pad
-            for r in range(3):
-                y = y0 + r * (cell_h + pad)
-                draw.rounded_rectangle([x1, y, x1 + cell_w, y + cell_h], 3, fill=(111,111,255,120))
-        elif special == "hole5":
-            # 上三下二（缺右下）
-            x0, y0 = pad, pad
-            for c in range(3):
-                x = x0 + c * (cell_w + pad)
-                draw.rounded_rectangle([x, y0, x + cell_w, y0 + cell_h], 3, fill=(111,111,255,150))
-            y1 = y0 + cell_h + pad
-            for c in range(2):
-                x = x0 + c * (cell_w + pad)
-                draw.rounded_rectangle([x, y1, x + cell_w, y1 + cell_h], 3, fill=(111,111,255,150))
-        else:
-            # 网格
-            for r in range(rows):
-                for c in range(cols):
-                    x = pad + c * (cell_w + pad)
-                    y = pad + r * (cell_h + pad)
-                    draw.rounded_rectangle([x, y, x + cell_w, y + cell_h], 3, fill=(111,111,255,150))
+        for c, r, cs, rs in cells:
+            x = pad + c * (cell_w + pad)
+            y = pad + r * (cell_h + pad)
+            w = cs * cell_w + (cs - 1) * pad
+            h = rs * cell_h + (rs - 1) * pad
+            draw.rounded_rectangle([x, y, x + w, y + h], 3, fill=(47,111,236,150))
         data = thumb.tobytes("raw", "RGBA")
         qimg = QImage(data, W, H, W * 4, QImage.Format_RGBA8888)
         pm = QPixmap.fromImage(qimg)
@@ -1491,15 +1517,28 @@ class CollagePage(QWidget):
     def _on_layout_change(self, name):
         self.layout_var = name
         layout = COLLAGE_LAYOUTS.get(name, {"cols": 2, "rows": 1})
-        needed = layout["cols"] * layout["rows"]
-        special = layout.get("special")
-        if special == "L3": needed = 3
-        elif special == "L4": needed = 5
-        elif special == "hole5": needed = 5
+        _, _, cells = _collage_cells(layout)
+        needed = len(cells)
         self.app.set_status(f"当前布局需要 {needed} 张，已添加 {len(self.images)} 张")
+
+    def eventFilter(self, obj, event):
+        # 图片列表空白处单击 → 打开添加图片对话框（列表本身不绑点击，靠这个过滤器实现）
+        try:
+            if obj is self.img_list.viewport() and event.type() == QEvent.MouseButtonRelease:
+                if event.button() == Qt.LeftButton and self.img_list.itemAt(event.pos()) is None:
+                    self._add_images()
+                    return True
+            return super().eventFilter(obj, event)
+        except RuntimeError:
+            # 退出阶段 Qt 对象已销毁，忽略
+            return False
 
     def _add_images(self):
         files, _ = QFileDialog.getOpenFileNames(self, "选择图片", "", "图片 (*.jpg *.jpeg *.png *.bmp *.webp *.gif)")
+        self._add_paths(files)
+
+    def _add_paths(self, files):
+        """接收文件对话框或拖放传入的图片路径"""
         added = 0
         for f in files:
             if not _is_image_file(f) or not os.path.isfile(f): continue
@@ -1572,89 +1611,44 @@ class CollagePage(QWidget):
         if len(self.images) < 2:
             QMessageBox.warning(self, "提示", "至少需要2张图片才能拼图")
             return
-        layout = COLLAGE_LAYOUTS.get(self.layout_var, {"cols": 2, "rows": 1})
-        cols, rows = layout["cols"], layout["rows"]
-        special = layout.get("special")
+        layout = COLLAGE_LAYOUTS.get(self.layout_var, COLLAGE_LAYOUTS["2张·横排"])
+        cols, rows, cells = _collage_cells(layout)
+        needed = len(cells)
+        if len(self.images) < needed:
+            msg = f"当前布局「{self.layout_var}」需要 {needed} 张图片，已添加 {len(self.images)} 张"
+            QMessageBox.warning(self, "图片数量不足", msg)
+            self.app.set_status(msg)
+            return
+
         spacing = self.spacing_slider.value()
         radius = self.radius_slider.value()
-        quality = self.quality_slider.value()
-
-        if special == "L3": needed = 3
-        elif special == "L4": needed = 5
-        elif special == "hole5": needed = 5
-        else: needed = cols * rows
-
         imgs = self.images[:needed]
         max_w = max(img.width for img in imgs)
         max_h = max(img.height for img in imgs)
+        cw = max_w * cols + spacing * (cols - 1)
+        ch = max_h * rows + spacing * (rows - 1)
+        canvas = Image.new('RGB', (cw, ch), self.bg_color)
+        rects = _collage_pixel_cells(layout, max_w, max_h, spacing)
 
-        resized = []
-        for i, img in enumerate(imgs):
-            ratio = max(max_w / img.width, max_h / img.height)
-            new_w = int(img.width * ratio)
-            new_h = int(img.height * ratio)
-            img_resized = img.resize((new_w, new_h), Image.LANCZOS)
-            max_left = new_w - max_w
-            max_top = new_h - max_h
-            dx, dy = self.offsets[i] if i < len(self.offsets) else [0, 0]
+        for i, (x, y, w, h) in enumerate(rects):
+            img = imgs[i]
+            ratio = max(w / img.width, h / img.height)
+            new_w = max(w, int(math.ceil(img.width * ratio)))
+            new_h = max(h, int(math.ceil(img.height * ratio)))
+            fitted = img.resize((new_w, new_h), Image.LANCZOS)
+            dx, dy = self.offsets[i] if i < len(self.offsets) else (0, 0)
+            max_left = new_w - w
+            max_top = new_h - h
             left = max(0, min(max_left, max_left // 2 + int(dx)))
             top = max(0, min(max_top, max_top // 2 + int(dy)))
-            img_cropped = img_resized.crop((left, top, left + max_w, top + max_h))
+            cell_img = fitted.crop((left, top, left + w, top + h))
             if radius > 0:
-                mask = Image.new('L', (max_w, max_h), 0)
-                mdraw = ImageDraw.Draw(mask)
-                mdraw.rounded_rectangle([0, 0, max_w-1, max_h-1], radius, fill=255)
-                img_cropped = Image.composite(img_cropped, Image.new('RGB', (max_w, max_h), self.bg_color), mask)
-                resized.append((img_cropped, mask))
+                mask = Image.new('L', (w, h), 0)
+                ImageDraw.Draw(mask).rounded_rectangle(
+                    [0, 0, w - 1, h - 1], min(radius, w // 2, h // 2), fill=255)
+                canvas.paste(cell_img, (x, y), mask)
             else:
-                resized.append((img_cropped, None))
-
-        cell_rects = []
-        if special == "L3":
-            cw2 = max_w * 2 + spacing
-            ch2 = max_h * 2 + spacing
-            canvas = Image.new('RGB', (cw2, ch2), self.bg_color)
-            for i in range(3):
-                img, mask = resized[i]
-                x = 0 if i == 0 else (max_w + spacing)
-                y = 0 if i < 2 else (max_h + spacing)
-                canvas.paste(img, (x, y), mask); cell_rects.append((x, y, i))
-        elif special == "L4":
-            cw2 = max_w * 2 + spacing
-            ch2 = max_h * 2 + spacing
-            canvas = Image.new('RGB', (cw2, ch2), self.bg_color)
-            for i in range(5):
-                img, mask = resized[i]
-                if i == 0:
-                    x, y = 0, 0
-                else:
-                    col = (i - 1) % 2; row = (i - 1) // 2
-                    x = max_w + spacing + col * (max_w + spacing)
-                    y = row * (max_h + spacing)
-                canvas.paste(img, (x, y), mask); cell_rects.append((x, y, i))
-        elif special == "hole5":
-            w3 = max_w * 3 + spacing * 2
-            canvas = Image.new('RGB', (w3, max_h * 2 + spacing), self.bg_color)
-            for c in range(3):
-                x = c * (max_w + spacing)
-                img, mask = resized[c]
-                canvas.paste(img, (x, 0), mask); cell_rects.append((x, 0, c))
-            for c in range(2):
-                x = c * (max_w + spacing)
-                img, mask = resized[c+3]
-                canvas.paste(img, (x, max_h + spacing), mask); cell_rects.append((x, max_h+spacing, c+3))
-        else:
-            cw = max_w * cols + spacing * (cols - 1)
-            ch = max_h * rows + spacing * (rows - 1)
-            canvas = Image.new('RGB', (cw, ch), self.bg_color)
-            for r in range(rows):
-                for c in range(cols):
-                    idx = r * cols + c
-                    if idx < len(resized):
-                        x = c * (max_w + spacing)
-                        y = r * (max_h + spacing)
-                        img, mask = resized[idx]
-                        canvas.paste(img, (x, y), mask); cell_rects.append((x, y, idx))
+                canvas.paste(cell_img, (x, y))
 
         self.result_img = canvas
         # 转 QPixmap 预览
@@ -1663,7 +1657,11 @@ class CollagePage(QWidget):
         pm = QPixmap.fromImage(qimg)
         scaled = pm.scaled(self.preview.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
         self.preview.setPixmap(scaled)
-        self.app.set_status(f"拼图已生成: {canvas.width}×{canvas.height}")
+        tip = f"拼图已生成: {canvas.width}×{canvas.height}"
+        extra = len(self.images) - needed
+        if extra > 0:
+            tip += f"（使用前 {needed} 张，忽略多余 {extra} 张）"
+        self.app.set_status(tip)
 
     def _export(self):
         if self.result_img is None:
@@ -1707,7 +1705,8 @@ class CompressPage(QWidget):
         left = QVBoxLayout(); left.setSpacing(8)
         g_list = QGroupBox("待压缩文件")
         left.addWidget(g_list)
-        self.file_list = QListWidget(); self.file_list.setObjectName("FileList")
+        self.file_list = DropListWidget(); self.file_list.setObjectName("FileList")
+        self.file_list.filesDropped.connect(self._add_paths)
         glay = QVBoxLayout(g_list); glay.setSpacing(8); glay.setContentsMargins(16, 20, 16, 16)
         glay.addWidget(self.file_list, stretch=1)
         btn_row = QHBoxLayout(); btn_row.setSpacing(8)
@@ -1734,7 +1733,7 @@ class CompressPage(QWidget):
         qlay.addWidget(self.quality_label, 0, 2)
         self.resize_cb = QCheckBox("限制最大尺寸（长边超过则等比缩小）")
         self.max_dim = QSpinBox(); self.max_dim.setRange(200, 10000); self.max_dim.setValue(1920)
-        self.max_dim.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+        self.max_dim.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.PlusMinus)
         self.max_dim.setEnabled(False)
         self.resize_cb.toggled.connect(self.max_dim.setEnabled)
         qlay.addWidget(self.resize_cb, 1, 0, 1, 3)
@@ -1800,6 +1799,10 @@ class CompressPage(QWidget):
 
     def _add_files(self):
         files, _ = QFileDialog.getOpenFileNames(self, "选择图片", "", "图片 (*.jpg *.jpeg *.png *.bmp *.webp *.gif)")
+        self._add_paths(files)
+
+    def _add_paths(self, files):
+        """接收文件对话框或拖放传入的图片路径"""
         added = 0
         for f in files:
             if _is_image_file(f) and f not in self.files:
@@ -1847,7 +1850,20 @@ class CompressPage(QWidget):
         if n < 1024*1024*1024: return f"{n/1024/1024:.1f} MB"
         return f"{n/1024/1024/1024:.2f} GB"
 
+    def _sync_file_list(self):
+        """按 self.files 重建列表，保证删除/移动文件后界面与数据一致"""
+        self.file_list.clear()
+        for f in self.files:
+            size = os.path.getsize(f) if os.path.exists(f) else 0
+            it = QListWidgetItem(f"{os.path.basename(f)}  ({self._fmt(size)})")
+            it.setData(Qt.UserRole, f)
+            self.file_list.addItem(it)
+
     def _update_size(self):
+        before = len(self.files)
+        self.files = [f for f in self.files if os.path.exists(f)]
+        if len(self.files) != before:
+            self._sync_file_list()
         total = sum(os.path.getsize(f) for f in self.files)
         self.size_label.setText(f"共 {len(self.files)} 个文件，总大小 {self._fmt(total)}")
         if self.files:
@@ -1945,7 +1961,8 @@ class CompressPage(QWidget):
         total_before = 0; total_after = 0
         for i, path in enumerate(self.files):
             try:
-                img = Image.open(path)
+                with Image.open(path) as _im:
+                    img = _im.copy()
                 before = os.path.getsize(path)
                 total_before += before
                 if img.mode in ('RGBA', 'P', 'LA'):
@@ -1974,6 +1991,12 @@ class CompressPage(QWidget):
                 errors.append(f"{os.path.basename(path)}: {e}")
             self.progress.setValue(i+1)
             QApplication.processEvents()
+        if del_orig:
+            before = len(self.files)
+            self.files = [f for f in self.files if os.path.exists(f)]
+            if len(self.files) != before:
+                self._sync_file_list()
+            self._update_size()
         msg = f"完成！成功 {success} 个"
         if errors:
             msg += f"\n失败 {len(errors)} 个:\n" + "\n".join(errors[:5])
@@ -2005,7 +2028,8 @@ class CanvasLabel(QLabel):
             hit = self.page._hit_wm(p)
             if hit:
                 self.page._sel_wm = hit
-                self.page._wm_drag = (p.x() - hit["x"], p.y() - hit["y"])
+                ix, iy = self.page._to_img(p)
+                self.page._wm_drag = (ix - hit["x"], iy - hit["y"])
                 self.dragging = False
                 self.update()
                 return
@@ -2022,8 +2046,12 @@ class CanvasLabel(QLabel):
             p = e.position().toPoint()
             ox, oy = self.page._wm_drag
             if self.page._sel_wm:
-                self.page._sel_wm["x"] = p.x() - ox
-                self.page._sel_wm["y"] = p.y() - oy
+                ix, iy = self.page._to_img(p)
+                wm = self.page._sel_wm
+                max_x = max(0, self.page.base.width - wm["img"].width)
+                max_y = max(0, self.page.base.height - wm["img"].height)
+                wm["x"] = min(max(0, ix - ox), max_x)
+                wm["y"] = min(max(0, iy - oy), max_y)
                 # 节流刷新
                 if not hasattr(self.page, '_wm_drag_timer'):
                     self.page._wm_drag_timer = None
@@ -2086,7 +2114,7 @@ class CanvasLabel(QLabel):
         if self.dragging and self.start_pos and self.cur_pos:
             t = self.page.tool
             painter = QPainter(self)
-            pen = QPen(QColor(111, 111, 255), 2, Qt.DashLine)
+            pen = QPen(QColor(tc('accent')), 2, Qt.DashLine)
             painter.setPen(pen)
             if t == "直线":
                 painter.drawLine(self.start_pos, self.cur_pos)
@@ -2099,7 +2127,7 @@ class CanvasLabel(QLabel):
                 a1 = ang + math.radians(150); a2 = ang - math.radians(150)
                 p3 = QPointF(self.cur_pos.x()+al*math.cos(a1), self.cur_pos.y()+al*math.sin(a1))
                 p4 = QPointF(self.cur_pos.x()+al*math.cos(a2), self.cur_pos.y()+al*math.sin(a2))
-                painter.setBrush(QBrush(QColor(111, 111, 255)))
+                painter.setBrush(QBrush(QColor(tc('accent'))))
                 painter.drawPolygon(QPolygonF([QPointF(self.cur_pos), p3, p4]))
             elif t == "画圈":
                 painter.drawEllipse(QRect(self.start_pos, self.cur_pos).normalized())
@@ -2108,7 +2136,7 @@ class CanvasLabel(QLabel):
             painter.end()
         elif self.persistent_rect is not None:
             painter = QPainter(self)
-            pen = QPen(QColor(111, 111, 255), 2, Qt.DashLine)
+            pen = QPen(QColor(tc('accent')), 2, Qt.DashLine)
             painter.setPen(pen)
             painter.drawRect(self.persistent_rect)
             painter.end()
@@ -2122,7 +2150,7 @@ class CanvasLabel(QLabel):
                 rw = wm["img"].width * s
                 rh = wm["img"].height * s
                 painter = QPainter(self)
-                pen = QPen(QColor(111, 111, 255), 2, Qt.DashLine)
+                pen = QPen(QColor(tc('accent')), 2, Qt.DashLine)
                 painter.setPen(pen)
                 painter.drawRect(QRectF(rx-4, ry-4, rw+8, rh+8))
                 painter.end()
@@ -2158,10 +2186,89 @@ class CollapsibleGroupBox(QWidget):
         self.content_lay.addLayout(l)
 
 
+# ─── 主体分割（AI 去背景 / 证件照换底共用） ───
+_MASK_SESSION = None
+_MASK_MODEL_PATH = ""
+
+
+def infer_subject_mask(rgb_img):
+    """主体分割，返回与原图同尺寸的 L 蒙版（255=主体，0=背景）。
+    优先级：BiRefNet-Portrait（1024，logits→sigmoid）→ RMBG-1.4（1024）→ u2net（320）。
+    模型缺失抛 FileNotFoundError。"""
+    global _MASK_SESSION, _MASK_MODEL_PATH
+    import numpy as np
+    import onnxruntime as ort
+    base_dir = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    candidates = [
+        (os.path.join(base_dir, "models", "birefnet", "model.onnx"), 1024, "sigmoid"),
+        (os.path.join(base_dir, "models", "rmbg", "model.onnx"), 1024, "calibrated"),
+        (os.path.join(base_dir, "models", "u2net", "u2net.onnx"), 320, "calibrated"),
+    ]
+    chosen = None
+    for p, size, mode in candidates:
+        if os.path.exists(p):
+            chosen = (p, size, mode)
+            break
+    if chosen is None:
+        raise FileNotFoundError(candidates[0][0])
+    model_path, size, mode = chosen
+    if _MASK_SESSION is None or _MASK_MODEL_PATH != model_path:
+        _MASK_SESSION = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
+        _MASK_MODEL_PATH = model_path
+    w, h = rgb_img.size
+    img = rgb_img.resize((size, size), Image.BILINEAR)
+    arr = np.array(img).astype(np.float32) / 255.0
+    mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+    std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+    arr = (arr - mean) / std
+    arr = arr.transpose(2, 0, 1)[np.newaxis, ...]
+    input_name = _MASK_SESSION.get_inputs()[0].name
+    outputs = _MASK_SESSION.run(None, {input_name: arr})
+    mask = outputs[-1][0, 0]
+    if mode == "sigmoid":
+        mask = 1.0 / (1.0 + np.exp(-mask))
+        mask = np.clip((mask - 0.02) / 0.98, 0, 1)
+    else:
+        mask = (mask - mask.min()) / (mask.max() - mask.min() + 1e-8)
+        mask = np.clip((mask - 0.05) / 0.95, 0, 1)
+    return Image.fromarray((mask * 255).astype(np.uint8)).resize((w, h), Image.LANCZOS)
+
+
+def shrink_mask(mask_img, px=1, feather=0.8):
+    """收缩主体蒙版外圈并轻羽化，切掉原底色残留环，避免换底后出现毛边。"""
+    import numpy as np
+    a = np.asarray(mask_img).astype(np.float32) / 255.0
+    core = (a > 0.55).astype(np.float32)
+    m = core
+    for _ in range(px):
+        k = m.copy()
+        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1),
+                       (-1, -1), (-1, 1), (1, -1), (1, 1)):
+            k = np.minimum(k, np.roll(np.roll(m, dy, axis=0), dx, axis=1))
+        m = k
+    out = Image.fromarray((m * 255).astype(np.uint8))
+    if feather > 0:
+        out = out.filter(ImageFilter.GaussianBlur(radius=feather))
+    return out
+
+
+def cover_crop_to_ratio(img, ratio):
+    """按目标宽高比居中裁剪（不拉伸）"""
+    w, h = img.size
+    if w / h > ratio:
+        nw = max(1, int(round(h * ratio)))
+        left = (w - nw) // 2
+        return img.crop((left, 0, left + nw, h))
+    nh = max(1, int(round(w / ratio)))
+    top = (h - nh) // 2
+    return img.crop((0, top, w, top + nh))
+
+
 class EditPage(QWidget):
     def __init__(self, app):
         super().__init__()
         self.app = app
+        self.setAcceptDrops(True)
         self.base = None
         self.original = None
         self.file_path = None
@@ -2180,6 +2287,8 @@ class EditPage(QWidget):
         # 证件照换背景：默认标准蓝
         self.id_bg_color = "#438EDB"
         self.id_chip_buttons = []
+        # 上次载入/保存时的编辑结果指纹，用于判断是否有未保存改动
+        self._saved_state = (b"", ())
         lay = QVBoxLayout(self)
         lay.setContentsMargins(16, 14, 16, 14)
         lay.setSpacing(12)
@@ -2200,7 +2309,7 @@ class EditPage(QWidget):
 
         body = QHBoxLayout(); body.setSpacing(12)
         self.scroll = QScrollArea(); self.scroll.setWidgetResizable(True)
-        self.scroll.setMinimumWidth(292); self.scroll.setMaximumWidth(380)
+        self.scroll.setMinimumWidth(356); self.scroll.setMaximumWidth(400)
         self.scroll.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.scroll.viewport().setAutoFillBackground(False)
@@ -2252,7 +2361,7 @@ class EditPage(QWidget):
         rl.setColumnStretch(1, 1)
         rl.addWidget(QLabel("角度:"), 0, 0)
         self.angle_spin = QSpinBox(); self.angle_spin.setRange(-360, 360)
-        self.angle_spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+        self.angle_spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.PlusMinus)
         rl.addWidget(self.angle_spin, 0, 1)
         deg_label = QLabel("°"); deg_label.setObjectName("HintLabel")
         rl.addWidget(deg_label, 0, 2)
@@ -2341,7 +2450,7 @@ class EditPage(QWidget):
         self.twm_text = QLineEdit("拾光"); tl2.addWidget(self.twm_text, 0, 1, 1, 2)
         tl2.addWidget(QLabel("字号:"), 1, 0)
         self.twm_size = QSpinBox(); self.twm_size.setRange(12, 300); self.twm_size.setValue(48)
-        self.twm_size.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+        self.twm_size.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.PlusMinus)
         tl2.addWidget(self.twm_size, 1, 1)
         tl2.addWidget(QLabel("颜色:"), 1, 2)
         self.twm_color_btn = QPushButton(""); self.twm_color_btn.setFixedSize(40, 28)
@@ -2401,16 +2510,41 @@ class EditPage(QWidget):
         path, _ = QFileDialog.getOpenFileName(self, "打开图片", "", "图片 (*.jpg *.jpeg *.png *.bmp *.webp)")
         if path: self._load(path)
 
+    def dragEnterEvent(self, event):
+        if _dropped_image_paths(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            super().dragEnterEvent(event)
+
+    def dragMoveEvent(self, event):
+        if _dropped_image_paths(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            super().dragMoveEvent(event)
+
+    def dropEvent(self, event):
+        paths = _dropped_image_paths(event.mimeData())
+        if not paths:
+            event.ignore()
+            return
+        self._load(paths[0])
+        if len(paths) > 1:
+            self.app.set_status(f"编辑页一次编辑一张，已打开 {os.path.basename(paths[0])}，其余 {len(paths) - 1} 张已忽略")
+        event.acceptProposedAction()
+
     def _load(self, path):
         try:
             img = Image.open(path).convert("RGBA")
             self.file_path = path
             self.original = img.copy()
             self.base = img.copy()
-            self.undo_stack = [img.copy()]
-            self.redo_stack = []
             self.wm_items = []
+            self.undo_stack = [self._snapshot()]
+            self.redo_stack = []
+            self._applied_angle = 0
+            self.angle_slider.setValue(0)
             self._refresh()
+            self._mark_saved()
             self.info_label.setText(f"{os.path.basename(path)}  {img.width}×{img.height}")
             self.app.set_status(f"已打开: {os.path.basename(path)}")
         except Exception as e:
@@ -2420,12 +2554,15 @@ class EditPage(QWidget):
         if hasattr(self, '_wm_drag_timer') and self._wm_drag_timer == event.timerId():
             self._refresh(fast=True)
 
-    def _hit_wm(self, p):
-        if not hasattr(self, '_disp_scale'): return None
+    def _to_img(self, p):
+        """把画布显示坐标换算成图片坐标（水印拖动/命中都走这一套）"""
         ox, oy = self._disp_off
         s = self._disp_scale
-        ix = int((p.x() - ox) / s)
-        iy = int((p.y() - oy) / s)
+        return int((p.x() - ox) / s), int((p.y() - oy) / s)
+
+    def _hit_wm(self, p):
+        if not hasattr(self, '_disp_scale'): return None
+        ix, iy = self._to_img(p)
         for wm in reversed(self.wm_items):
             if wm["x"] <= ix <= wm["x"] + wm["img"].width and wm["y"] <= iy <= wm["y"] + wm["img"].height:
                 return wm
@@ -2459,28 +2596,58 @@ class EditPage(QWidget):
         qimg = QImage(data, bg.width, bg.height, bg.width*3, QImage.Format_RGB888)
         self.canvas.setPixmap(QPixmap.fromImage(qimg))
 
+    def _snapshot(self):
+        """撤销快照同时包含底图与水印，避免撤销后水印位置/存在性错乱"""
+        return (self.base.copy(), [dict(w) for w in self.wm_items])
+
+    def _state_bytes(self):
+        """把底图与全部水印压成可比较的指纹，用于判断是否有未保存改动"""
+        if self.base is None:
+            return (b"", ())
+        wms = tuple((w["x"], w["y"], w.get("type"), w["img"].tobytes()) for w in self.wm_items)
+        return (self.base.tobytes(), wms)
+
+    def _mark_saved(self):
+        self._saved_state = self._state_bytes()
+
+    def has_unsaved_changes(self):
+        """编辑页当前结果与上次载入/保存时是否不同"""
+        return self.base is not None and self._state_bytes() != self._saved_state
+
+    def _restore_snapshot(self, snap):
+        img, wms = snap
+        self.base = img.copy()
+        self.wm_items = [dict(w) for w in wms]
+        self._sel_wm = None
+
     def _push_undo(self):
-        self.undo_stack.append(self.base.copy())
+        self.undo_stack.append(self._snapshot())
         if len(self.undo_stack) > 30: self.undo_stack.pop(0)
         self.redo_stack.clear()
 
     def _undo(self):
         if len(self.undo_stack) > 1:
-            self.redo_stack.append(self.undo_stack.pop())
-            self.base = self.undo_stack[-1].copy()
+            self.redo_stack.append(self._snapshot())
+            self.undo_stack.pop()
+            self._restore_snapshot(self.undo_stack[-1])
             self._refresh()
 
     def _redo(self):
         if self.redo_stack:
-            img = self.redo_stack.pop()
-            self.undo_stack.append(img)
-            self.base = img.copy(); self._refresh()
+            snap = self.redo_stack.pop()
+            self._restore_snapshot(snap)
+            self.undo_stack.append(self._snapshot())
+            self._refresh()
 
     def _reset(self):
         if self.original:
             self.base = self.original.copy()
-            self.undo_stack = [self.original.copy()]
-            self.redo_stack = []; self.wm_items = []
+            self.wm_items = []
+            self._sel_wm = None
+            self._applied_angle = 0
+            self.angle_slider.setValue(0)
+            self.undo_stack = [self._snapshot()]
+            self.redo_stack = []
             self._refresh()
 
     def _pick_color(self):
@@ -2558,12 +2725,18 @@ class EditPage(QWidget):
         self.crop_info.setText("选「裁剪」后在图上拖动")
 
     def _on_slider_release(self):
-        if self.original is None: return
+        if self.base is None: return
         ang = self.angle_slider.value()
-        self.base = self.original.copy().rotate(-ang, expand=True, resample=Image.BICUBIC)
+        prev = getattr(self, "_applied_angle", 0)
+        delta = ang - prev
+        if delta == 0:
+            return
+        # 只补转增量，保留裁切/标注/调色等已有编辑
+        self.base = self.base.rotate(-delta, expand=True, resample=Image.BICUBIC)
+        self._applied_angle = ang
         self._push_undo()
         self._refresh()
-        self.app.set_status(f"已旋转 {ang}°")
+        self.app.set_status(f"已旋转 {ang}°（本次 {delta:+d}°）")
 
     def _quick_rotate(self, ang):
         if self.base is None: return
@@ -2598,68 +2771,10 @@ class EditPage(QWidget):
         self.base = img.convert("RGBA"); self._push_undo(); self._refresh()
 
     def _infer_subject_mask(self, rgb_img):
-        """主体分割，返回与原图同尺寸的 L 蒙版（255=主体，0=背景）。
-        优先级：BiRefNet-Portrait（1024，logits→sigmoid，边缘最佳）→
-        RMBG-1.4（1024，输出已含 sigmoid）→ u2net（320）。
-        AI 去背景与证件照换背景共用；模型缺失抛 FileNotFoundError。"""
-        import numpy as np
-        import onnxruntime as ort
-        base_dir = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
-        # (路径, 输入尺寸, 输出处理方式)  mode: sigmoid=图外sigmoid; calibrated=已在0..1做min-max
-        candidates = [
-            (os.path.join(base_dir, "models", "birefnet", "model.onnx"), 1024, "sigmoid"),
-            (os.path.join(base_dir, "models", "rmbg", "model.onnx"), 1024, "calibrated"),
-            (os.path.join(base_dir, "models", "u2net", "u2net.onnx"), 320, "calibrated"),
-        ]
-        chosen = None
-        for p, size, mode in candidates:
-            if os.path.exists(p):
-                chosen = (p, size, mode)
-                break
-        if chosen is None:
-            raise FileNotFoundError(candidates[0][0])
-        model_path, size, mode = chosen
-        if self._rembg_session is None or getattr(self, "_mask_model_path", "") != model_path:
-            self._rembg_session = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
-            self._mask_model_path = model_path
-        w, h = rgb_img.size
-        img = rgb_img.resize((size, size), Image.BILINEAR)
-        arr = np.array(img).astype(np.float32) / 255.0
-        # ImageNet 归一化（三者通用）
-        mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
-        std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
-        arr = (arr - mean) / std
-        arr = arr.transpose(2, 0, 1)[np.newaxis, ...]  # 1,3,size,size
-        input_name = self._rembg_session.get_inputs()[0].name
-        outputs = self._rembg_session.run(None, {input_name: arr})
-        mask = outputs[-1][0, 0]
-        if mode == "sigmoid":
-            # BiRefNet 输出 logits，先 sigmoid；不做 min-max，避免把弱背景拉伸成主体（空洞）
-            mask = 1.0 / (1.0 + np.exp(-mask))
-            mask = np.clip((mask - 0.02) / 0.98, 0, 1)
-        else:
-            mask = (mask - mask.min()) / (mask.max() - mask.min() + 1e-8)
-            # 轻微压低暗部
-            mask = np.clip((mask - 0.05) / 0.95, 0, 1)
-        mask_img = Image.fromarray((mask * 255).astype(np.uint8)).resize((w, h), Image.LANCZOS)
-        return mask_img
+        return infer_subject_mask(rgb_img)
 
     def _shrink_mask(self, mask_img, px=1, feather=0.8):
-        """收缩主体蒙版外圈并轻羽化，切掉原底色残留环，避免换底后出现毛边。"""
-        import numpy as np
-        a = np.asarray(mask_img).astype(np.float32) / 255.0
-        core = (a > 0.55).astype(np.float32)  # 只保留高置信主体
-        m = core
-        for _ in range(px):
-            k = m.copy()
-            for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1),
-                           (-1, -1), (-1, 1), (1, -1), (1, 1)):
-                k = np.minimum(k, np.roll(np.roll(m, dy, axis=0), dx, axis=1))
-            m = k
-        out = Image.fromarray((m * 255).astype(np.uint8))
-        if feather > 0:
-            out = out.filter(ImageFilter.GaussianBlur(radius=feather))
-        return out
+        return shrink_mask(mask_img, px=px, feather=feather)
 
     def _remove_bg(self):
         log.info("点击 AI 去背景")
@@ -2694,7 +2809,7 @@ class EditPage(QWidget):
         """刷新色块选中态：选中项加主题描边"""
         for btn, hexc in self.id_chip_buttons:
             selected = (hexc.upper() == self.id_bg_color.upper())
-            border = "2px solid #5B5BFF" if selected else "1px solid rgba(128,128,128,0.35)"
+            border = f"2px solid {tc('accent')}" if selected else "1px solid rgba(128,128,128,0.35)"
             # 浅色底用深色字，深色底用白字
             qc = QColor(hexc)
             luminance = 0.299 * qc.red() + 0.587 * qc.green() + 0.114 * qc.blue()
@@ -2747,6 +2862,7 @@ class EditPage(QWidget):
         item = {"img": wm, "x": x, "y": y, "type": "text", "txt": txt}
         self.wm_items.append(item)
         self._sel_wm = item
+        self._push_undo()
         self._refresh()
         self.app.set_status("文字水印已添加")
 
@@ -2813,6 +2929,7 @@ class EditPage(QWidget):
         log.info("删除选中水印")
         if self._sel_wm in self.wm_items:
             self.wm_items.remove(self._sel_wm)
+            self._push_undo()
         self._sel_wm = None
         self._refresh()
 
@@ -2847,6 +2964,7 @@ class EditPage(QWidget):
             item = {"img": wm, "x": x, "y": y, "type": "image", "src": self._wm_img_path}
             self.wm_items.append(item)
             self._sel_wm = item
+            self._push_undo()
             self._refresh()
             self.app.set_status("图片水印已添加")
             log.info("图片水印添加成功")
@@ -2856,21 +2974,30 @@ class EditPage(QWidget):
 
     def _save(self):
         log.info("点击保存")
-        if self.base is None: return
-        default = os.path.basename(self.file_path) if self.file_path else "edited.png"
+        if self.base is None: return False
+        # 默认定位到图片打开时所在的目录，而不是程序所在目录
+        default = self.file_path if self.file_path else "edited.png"
         path, _ = QFileDialog.getSaveFileName(self, "保存图片", default, "PNG (*.png);;JPEG (*.jpg)")
-        if path:
-            img = self.base.copy()
-            for wm in self.wm_items:
-                overlay = Image.new("RGBA", img.size, (0,0,0,0))
-                overlay.paste(wm["img"], (wm["x"], wm["y"]), wm["img"])
-                img = Image.alpha_composite(img, overlay)
-            if path.lower().endswith(".jpg"):
-                bg = Image.new("RGB", img.size, (255,255,255))
-                bg.paste(img, mask=img.split()[3]); bg.save(path, quality=95)
+        if not path:
+            return False
+        img = self.base.copy()
+        for wm in self.wm_items:
+            overlay = Image.new("RGBA", img.size, (0,0,0,0))
+            overlay.paste(wm["img"], (wm["x"], wm["y"]), wm["img"])
+            img = Image.alpha_composite(img, overlay)
+        ext = os.path.splitext(path)[1].lower()
+        if ext in (".jpg", ".jpeg", ".bmp"):
+            flat = Image.new("RGB", img.size, (255,255,255))
+            flat.paste(img, mask=img.split()[3])
+            if ext == ".bmp":
+                flat.save(path)
             else:
-                img.save(path)
-            self.app.set_status(f"已保存: {path}")
+                flat.save(path, quality=95)
+        else:
+            img.save(path)
+        self.app.set_status(f"已保存: {path}")
+        self._mark_saved()
+        return True
 
     def _copy_clipboard(self):
         """把当前编辑结果（含水印）复制到系统剪贴板"""
@@ -2965,6 +3092,7 @@ class BatchPage(QWidget):
         row2.addWidget(b_out)
         ol.addLayout(row2)
         self.overwrite_chk = QCheckBox("覆盖已存在的文件")
+        self.overwrite_chk.setChecked(True)
         ol.addWidget(self.overwrite_chk)
         self.subdir_chk = QCheckBox("保留子目录结构"); self.subdir_chk.setChecked(True)
         ol.addWidget(self.subdir_chk)
@@ -2973,6 +3101,7 @@ class BatchPage(QWidget):
         b_run = AnimatedButton("开始批处理"); b_run.setObjectName("TopBtnPrimary")
         b_run.clicked.connect(self._run_batch)
         right.addWidget(b_run)
+        self.run_btn = b_run
 
         from PySide6.QtWidgets import QProgressBar, QTextEdit
         self.progress = QProgressBar()
@@ -3004,7 +3133,7 @@ class BatchPage(QWidget):
         self.resize_chk = QCheckBox("限制最大尺寸")
         row2.addWidget(self.resize_chk)
         self.max_dim = QSpinBox(); self.max_dim.setRange(200, 10000); self.max_dim.setValue(1920)
-        self.max_dim.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+        self.max_dim.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.PlusMinus)
         row2.addWidget(self.max_dim)
         px_lb = QLabel("px"); px_lb.setObjectName("HintLabel")
         row2.addWidget(px_lb)
@@ -3015,11 +3144,11 @@ class BatchPage(QWidget):
         row = QHBoxLayout()
         row.addWidget(QLabel("宽度:"))
         self.rw = QSpinBox(); self.rw.setRange(10, 10000); self.rw.setValue(800)
-        self.rw.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+        self.rw.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.PlusMinus)
         row.addWidget(self.rw)
         row.addWidget(QLabel("高度:"))
         self.rh = QSpinBox(); self.rh.setRange(10, 10000); self.rh.setValue(600)
-        self.rh.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+        self.rh.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.PlusMinus)
         row.addWidget(self.rh)
         self.pl.addLayout(row)
         self.keep_ratio = QCheckBox("保持宽高比（较长边适配）"); self.keep_ratio.setChecked(True)
@@ -3108,7 +3237,11 @@ class BatchPage(QWidget):
         self.progress.setMaximum(len(files))
         self.progress.setValue(0)
         self.app.set_status("正在批处理...")
-        success = 0; errors = []
+        success = 0; errors = []; skipped = 0
+        overwrite = self.overwrite_chk.isChecked()
+        self.run_btn.setEnabled(False)
+        self.run_btn.setText("正在处理…")
+        QApplication.setOverrideCursor(Qt.WaitCursor)
 
         for i, (fp, td, fn) in enumerate(files):
             try:
@@ -3117,7 +3250,8 @@ class BatchPage(QWidget):
                 if idx == 0:  # 压缩
                     quality = self.quality_slider.value()
                     max_dim = self.max_dim.value() if self.resize_chk.isChecked() else None
-                    img = Image.open(fp)
+                    with Image.open(fp) as _im:
+                        img = _im.copy()
                     if img.mode in ('RGBA', 'P'):
                         bg = Image.new('RGB', img.size, (255,255,255))
                         bg.paste(img, mask=img.split()[3] if img.mode=='RGBA' else None)
@@ -3126,11 +3260,24 @@ class BatchPage(QWidget):
                     if max_dim: img.thumbnail((max_dim, max_dim), Image.LANCZOS)
                     if os.path.splitext(fn)[1].lower() not in ('.jpg', '.jpeg'):
                         out_path = os.path.join(td, os.path.splitext(fn)[0] + '.jpg')
+                    if not overwrite and os.path.exists(out_path):
+                        skipped += 1
+                        self._log(f"↷ 跳过（已存在）: {os.path.basename(out_path)}")
+                        self.progress.setValue(i+1)
+                        QApplication.processEvents()
+                        continue
                     img.save(out_path, 'JPEG', quality=quality, optimize=True)
                     self._log(f"✓ 压缩: {fn}")
                 elif idx == 1:  # 改尺寸
                     w, h = self.rw.value(), self.rh.value()
-                    img = Image.open(fp)
+                    if not overwrite and os.path.exists(out_path):
+                        skipped += 1
+                        self._log(f"↷ 跳过（已存在）: {os.path.basename(out_path)}")
+                        self.progress.setValue(i+1)
+                        QApplication.processEvents()
+                        continue
+                    with Image.open(fp) as _im:
+                        img = _im.copy()
                     if self.keep_ratio.isChecked():
                         img.thumbnail((w, h), Image.LANCZOS)
                     else:
@@ -3142,7 +3289,14 @@ class BatchPage(QWidget):
                     new_ext = fmts[self.fmt_combo.currentText()]
                     name_no_ext = os.path.splitext(fn)[0]
                     out_path = os.path.join(td, f"{name_no_ext}{new_ext}")
-                    img = Image.open(fp)
+                    if not overwrite and os.path.exists(out_path):
+                        skipped += 1
+                        self._log(f"↷ 跳过（已存在）: {os.path.basename(out_path)}")
+                        self.progress.setValue(i+1)
+                        QApplication.processEvents()
+                        continue
+                    with Image.open(fp) as _im:
+                        img = _im.copy()
                     if new_ext == '.jpg' and img.mode in ('RGBA', 'P'):
                         bg = Image.new('RGB', img.size, (255,255,255))
                         bg.paste(img, mask=img.split()[3] if img.mode=='RGBA' else None)
@@ -3158,27 +3312,47 @@ class BatchPage(QWidget):
                     target = PHOTO_SIZES.get(size_name, (295, 413))
                     bg_map = {"白色": (255,255,255), "蓝色": (0,128,255), "红色": (255,0,0)}
                     bg_rgb = bg_map[self.bg_combo.currentText()]
-                    img = Image.open(fp).convert('RGB')
-                    if self.auto_crop.isChecked():
-                        cw, ch = img.size
-                        l = int(cw*0.15); t = int(ch*0.15); r = int(cw*0.85); b = int(ch*0.85)
-                        img = img.crop((l,t,r,b))
-                    img = img.resize(target, Image.LANCZOS)
-                    canvas = Image.new('RGB', target, bg_rgb)
-                    canvas.paste(img, (0,0))
                     name_no_ext = os.path.splitext(fn)[0]
                     out_path = os.path.join(td, f"{name_no_ext}_证件照.jpg")
-                    canvas.save(out_path, 'JPEG', quality=92)
-                    self._log(f"✓ 证件照: {fn}")
+                    if not overwrite and os.path.exists(out_path):
+                        skipped += 1
+                        self._log(f"↷ 跳过（已存在）: {os.path.basename(out_path)}")
+                        self.progress.setValue(i+1)
+                        QApplication.processEvents()
+                        continue
+                    with Image.open(fp) as _im:
+                        img = _im.convert('RGB')
+                    note = ""
+                    try:
+                        # 与编辑页同一套抠图：先换底，再按比例裁剪、缩放
+                        mask = shrink_mask(infer_subject_mask(img), px=1, feather=1.0)
+                        bg = Image.new('RGB', img.size, bg_rgb)
+                        bg.paste(img, mask)
+                        img = bg
+                        note = "（AI 换底）"
+                    except FileNotFoundError:
+                        note = "（未找到模型，仅裁剪尺寸）"
+                    except Exception as e:
+                        note = f"（换底失败，仅裁剪：{e}）"
+                    if self.auto_crop.isChecked():
+                        img = cover_crop_to_ratio(img, target[0] / target[1])
+                    img = img.resize(target, Image.LANCZOS)
+                    img.save(out_path, 'JPEG', quality=92)
+                    self._log(f"✓ 证件照{note}: {fn}")
                 success += 1
             except Exception as e:
                 errors.append(f"{fn}: {e}")
                 self._log(f"✗ 失败: {fn} - {e}")
             self.progress.setValue(i+1)
+            QApplication.processEvents()
 
+        QApplication.restoreOverrideCursor()
+        self.run_btn.setEnabled(True)
+        self.run_btn.setText("开始批处理")
         self.app.set_status(f"批处理完成: {success}/{len(files)} 成功")
-        self._log(f"\n完成: {success}/{len(files)} 成功")
-        QMessageBox.information(self, "批处理结果", f"总计: {len(files)}\n成功: {success}\n失败: {len(errors)}")
+        self._log(f"\n完成: {success}/{len(files)} 成功，跳过 {skipped} 个")
+        QMessageBox.information(self, "批处理结果",
+                                f"总计: {len(files)}\n成功: {success}\n跳过: {skipped}\n失败: {len(errors)}")
 
 # ─── 主窗口 ───
 class MainWindow(QMainWindow):
@@ -3192,16 +3366,20 @@ class MainWindow(QMainWindow):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self._dragging = False
         self._corner_radius = 12
+        # 状态栏必须早于各个页面创建：页面构造过程中 set_status 会被触发
+        self.status = QStatusBar()
+        self.status.setSizeGripEnabled(False)
+        self.status.showMessage("就绪")
 
-        central = QWidget(); self.setCentralWidget(central)
-        central.setAutoFillBackground(False)
-        central.setAttribute(Qt.WA_TranslucentBackground)
-        main_lay = QVBoxLayout(central); main_lay.setContentsMargins(0, 0, 0, 0); main_lay.setSpacing(0)
+        central = WindowRoot(); self.setCentralWidget(central)
+        main_lay = QVBoxLayout(central)
+        m = WindowRoot.SHADOW
+        main_lay.setContentsMargins(m, m, m, m); main_lay.setSpacing(0)
 
         # ── 玻璃背景层（大椭圆光晕）──
         self._bg = GlassBackground(central)
         self._bg.lower()
-        self._current_theme = "dark"
+        self._current_theme = _load_saved_theme()
 
         # ── 自定义标题栏 ──
         title_bar = QFrame(); title_bar.setObjectName("TitleBar")
@@ -3241,24 +3419,19 @@ class MainWindow(QMainWindow):
         side = QFrame(); side.setObjectName("SideBar"); side.setFixedWidth(160)
         side_lay = QVBoxLayout(side); side_lay.setContentsMargins(8, 16, 8, 8); side_lay.setSpacing(4)
 
-        # 侧边栏投影
-        self._side_shadow = QGraphicsDropShadowEffect()
-        self._side_shadow.setBlurRadius(30)
-        self._side_shadow.setColor(QColor(0, 0, 0, 120))
-        self._side_shadow.setOffset(3, 0)
-        side.setGraphicsEffect(self._side_shadow)
+        # 侧边栏：扁平风格，仅用 1px 分隔线，不加投影
 
         self.nav_btns = []
         nav_items = [
-            ("\u25C9  浏览", "浏览"), ("\u25A4  拼图", "拼图"),
-            ("\u25C8  压缩", "压缩"), ("\u270E  编辑", "编辑"),
-            ("\u2261  批处理", "批处理")
+            ("浏览", "浏览"), ("拼图", "拼图"),
+            ("压缩", "压缩"), ("编辑", "编辑"),
+            ("批处理", "批处理")
         ]
         for i, (label, name) in enumerate(nav_items):
             b = AnimatedButton(label); b.setObjectName("SideBtn"); b.setCheckable(True)
             b.clicked.connect(lambda checked, idx=i: self.switch_page(idx))
             side_lay.addWidget(b); self.nav_btns.append(b)
-        b_about = AnimatedButton("\u2139  关于"); b_about.setObjectName("SideBtn")
+        b_about = AnimatedButton("关于"); b_about.setObjectName("SideBtn")
         b_about.clicked.connect(self._show_about)
         side_lay.addWidget(b_about)
         side_lay.addStretch()
@@ -3273,12 +3446,14 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(EditPage(self))
         self.stack.addWidget(BatchPage(self))
         right_lay.addWidget(self.stack)
-        self.status = QStatusBar(); self.statusBar().showMessage("就绪")
-        self.setStatusBar(self.status)
+        # 状态栏放进中央布局，避免 QMainWindow 把它贴在窗口最底部、盖住四周投影
         root.addWidget(side)
         root.addWidget(right, stretch=1)
         main_lay.addWidget(body, stretch=1)
+        main_lay.addWidget(self.status)
         self.switch_page(0)
+        # 应用当前视觉方案（晨雾 · Soft），深浅主题由 _toggle_theme 切换
+        self._apply_theme(self._current_theme)
         # 版本更新弹窗
         import json, os
         ver_file = os.path.join(_data_dir(), ".shiguang_ver")
@@ -3292,25 +3467,51 @@ class MainWindow(QMainWindow):
             try: open(ver_file, "w").write(cur_ver)
             except: pass
             QMessageBox.information(self, "拾光 更新",
-                "<h3>拾光 5.2 更新内容</h3>"
-                "<p>• 新增「证件照一键换背景」：白 / 标准蓝 / 红底互转，也可取自定义颜色</p>"
-                "<p>• AI 分割模型升级为 BiRefNet-Portrait，人物发丝与身体边缘更干净"
-                "（AI 去背景与证件照换底共用）</p>"
-                "<p>• 修复证件照换底后边缘残留原底色毛边的问题</p>"
-                "<p>• 加深状态栏提示文字，深色主题下更易辨认</p>"
-                "<p>• 主题切换精简为深 / 浅双主题，移除多余皮肤</p>")
+                "<h3>拾光 5.4 更新内容</h3>"
+                "<p>• 全新「晨雾 · Soft」界面：冷调浅蓝底 + 白色悬浮卡片，大圆角与药丸按钮，留白更足</p>"
+                "<p>• 五个页面与关于/更新弹窗统一换新；深 / 浅两套配色重新校准，输入框、滑块、进度条同步</p>"
+                "<p>• 修复旋转后已有裁剪与标注被抹掉、拼图 L 形与缺角布局错位、图片张数不足静默留白等问题</p>"
+                "<p>• 修复压缩 / 批处理删除原图偶发失败、批处理覆盖选项不生效、批处理运行中界面卡死</p>"
+                "<p>• 修复编辑页数字输入框内容看不见、窗口较窄时出现横向滚动条、复选与单选选中后没有标记</p>"
+                "<p>• 编辑页保存默认定位到原图所在目录；默认浅色主题并记住手动切换；拼图 / 压缩 / 编辑页支持从资源管理器拖入图片</p>")
+
+    def closeEvent(self, event):
+        """关闭前拦截编辑页未保存的改动：保存 / 放弃 / 取消"""
+        edit_page = self.stack.widget(3)
+        if isinstance(edit_page, EditPage) and edit_page.has_unsaved_changes():
+            box = QMessageBox(self)
+            box.setWindowTitle("未保存的改动")
+            box.setIcon(QMessageBox.Warning)
+            box.setText("编辑页还有未保存的改动")
+            box.setInformativeText("关闭拾光前要保存这些改动吗？")
+            b_save = box.addButton("保存", QMessageBox.AcceptRole)
+            b_discard = box.addButton("放弃", QMessageBox.DestructiveRole)
+            b_cancel = box.addButton("取消", QMessageBox.RejectRole)
+            box.setDefaultButton(b_save)
+            box.setEscapeButton(b_cancel)
+            box.exec()
+            clicked = box.clickedButton()
+            if clicked is b_cancel:
+                event.ignore()
+                return
+            if clicked is b_save:
+                try:
+                    saved = edit_page._save()
+                except Exception as e:
+                    log.exception(f"关闭前保存失败: {e}")
+                    QMessageBox.warning(self, "保存失败", f"图片保存失败:\n{e}")
+                    saved = False
+                if not saved:
+                    event.ignore()
+                    return
+        super().closeEvent(event)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if hasattr(self, '_bg'):
-            self._bg.setGeometry(self.centralWidget().rect())
+            m = getattr(self.centralWidget(), '_margin', 0)
+            self._bg.setGeometry(self.centralWidget().rect().adjusted(m, m, -m, -m))
             self._bg.update()
-        from PySide6.QtGui import QRegion, QPainterPath
-        r = self._corner_radius
-        w, h = self.width(), self.height()
-        path = QPainterPath()
-        path.addRoundedRect(QRectF(0, 0, w, h), r, r)
-        self.setMask(QRegion(path.toFillPolygon().toPolygon()))
 
     def paintEvent(self, event):
         super().paintEvent(event)
@@ -3333,9 +3534,23 @@ class MainWindow(QMainWindow):
         if self.isMaximized():
             self.showNormal()
             self._btn_max.setText("\u25a1")
+            self._set_shadow_margin(True)
         else:
             self.showMaximized()
             self._btn_max.setText("\u29c9")
+            self._set_shadow_margin(False)
+
+    def _set_shadow_margin(self, on):
+        """最大化时收起四周投影边距，恢复正常尺寸时还原"""
+        root = self.centralWidget()
+        m = WindowRoot.SHADOW if on else 0
+        root.set_margin(m)
+        lay = root.layout()
+        if lay is not None:
+            lay.setContentsMargins(m, m, m, m)
+        if hasattr(self, '_bg'):
+            self._bg.setGeometry(root.rect().adjusted(m, m, -m, -m))
+            self._bg.update()
 
     def switch_page(self, idx):
         self.stack.setCurrentIndex(idx)
@@ -3348,61 +3563,27 @@ class MainWindow(QMainWindow):
             "<p>轻量级图片查看与编辑工具</p>"
             "<p>浏览 · 拼图 · 压缩 · 编辑 · 批处理</p>"
             "<hr>"
-            "<p>基于 Python + PySide6 (Qt) + Pillow 开发</p>"
-            "<p>本软件为自由软件，个人可免费使用、传播</p>"
-            "<p>请勿擅自修改后冒充原版分发</p>"
+            "<p>基于 Python + PySide6 (Qt) + Pillow + ONNX Runtime 开发</p>"
+            "<p>本软件采用 MIT 许可证：可自由使用、复制、修改、分发，只需保留版权声明</p>"
             "<p>反馈: shiguang.app@qq.com</p>"
             "<p>© 2026 拾光</p>")
 
     def set_status(self, msg):
-        self.statusBar().showMessage(msg)
+        self.status.showMessage(msg)
 
     def _toggle_theme(self):
         self._current_theme = "light" if self._current_theme == "dark" else "dark"
+        _save_theme(self._current_theme)
         self._apply_theme(self._current_theme)
 
     def _apply_theme(self, theme):
-        qss = build_qss(theme)
         app = QApplication.instance()
-        app._current_theme = theme
-        app.setStyleSheet(qss)
-
-        # 更新背景
-        if hasattr(self, '_bg'):
-            self._bg.set_theme(theme)
-            self._bg.update()
-
-        # 更新调色板
-        if theme == "dark":
-            pal = QPalette()
-            pal.setColor(QPalette.Window, QColor("#0a0a1a"))
-            pal.setColor(QPalette.WindowText, QColor(255, 255, 255, 200))
-            pal.setColor(QPalette.Base, QColor("#0f0f2a"))
-            pal.setColor(QPalette.AlternateBase, QColor("#15152e"))
-            pal.setColor(QPalette.Text, QColor(255, 255, 255, 210))
-            pal.setColor(QPalette.Button, QColor("#1a1a3a"))
-            pal.setColor(QPalette.ButtonText, QColor(255, 255, 255, 200))
-            pal.setColor(QPalette.Highlight, QColor(111, 111, 255))
-            pal.setColor(QPalette.HighlightedText, QColor(255, 255, 255))
-        else:
-            pal = QPalette()
-            pal.setColor(QPalette.Window, QColor("#f4f5fa"))
-            pal.setColor(QPalette.WindowText, QColor(0, 0, 0, 180))
-            pal.setColor(QPalette.Base, QColor("#ffffff"))
-            pal.setColor(QPalette.AlternateBase, QColor("#f0f1f6"))
-            pal.setColor(QPalette.Text, QColor(0, 0, 0, 200))
-            pal.setColor(QPalette.Button, QColor("#ffffff"))
-            pal.setColor(QPalette.ButtonText, QColor(0, 0, 0, 180))
-            pal.setColor(QPalette.Highlight, QColor(111, 111, 255))
-            pal.setColor(QPalette.HighlightedText, QColor(255, 255, 255))
-        QApplication.instance().setPalette(pal)
+        # 视觉层统一交给 ui_skins：QSS + 调色板 + 背景 + 侧栏宽度
+        ui_skins.apply_skin(app, self, ui_skins.DEFAULT_SKIN, theme)
+        self._current_theme = theme
 
         # 更新切换按钮图标
         self._theme_btn.setText("\u2600" if theme == "light" else "\u263E")
-
-        # 更新侧边栏阴影
-        if hasattr(self, '_side_shadow'):
-            self._side_shadow.setColor(QColor(0, 0, 0, 60 if theme == "light" else 120))
 
         self.update()
         self._refresh_inline_styles(theme)
@@ -3443,26 +3624,8 @@ if __name__ == "__main__":
 
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
-    app._current_theme = "dark"
-    font = QFont("Microsoft YaHei UI", 9)
-    font.setStyleHint(QFont.StyleHint.SansSerif)
-    app.setFont(font)
-    app.setStyleSheet(build_qss("dark"))
-
-    dark_palette = app.palette()
-    dark_palette.setColor(QPalette.Window, QColor("#0a0a1a"))
-    dark_palette.setColor(QPalette.WindowText, QColor(255, 255, 255, 200))
-    dark_palette.setColor(QPalette.Base, QColor("#0f0f2a"))
-    dark_palette.setColor(QPalette.AlternateBase, QColor("#15152e"))
-    dark_palette.setColor(QPalette.ToolTipBase, QColor(255, 255, 255))
-    dark_palette.setColor(QPalette.ToolTipText, QColor(255, 255, 255))
-    dark_palette.setColor(QPalette.Text, QColor(255, 255, 255, 210))
-    dark_palette.setColor(QPalette.Button, QColor("#1a1a3a"))
-    dark_palette.setColor(QPalette.ButtonText, QColor(255, 255, 255, 200))
-    dark_palette.setColor(QPalette.BrightText, QColor(255, 255, 255))
-    dark_palette.setColor(QPalette.Highlight, QColor(111, 111, 255))
-    dark_palette.setColor(QPalette.HighlightedText, QColor(255, 255, 255))
-    app.setPalette(dark_palette)
+    app._current_theme = _load_saved_theme()
+    app.setStyleSheet(ui_skins.stylesheet(ui_skins.DEFAULT_SKIN, app._current_theme))
 
     win = MainWindow()
     win.show()

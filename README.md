@@ -1,8 +1,6 @@
-﻿# 拾光 Shiguang
+﻿# 拾光
 
-轻量级本地图片查看与编辑工具：浏览、拼图、压缩、标注、批处理，内置 AI 抠图与证件照换背景。
-
-A lightweight offline image viewer & editor: browse, collage, compress, annotate, batch tools, local AI cutout and ID-photo background swap.
+轻量级图片查看与编辑工具。
 
 ## 功能
 
@@ -13,13 +11,13 @@ A lightweight offline image viewer & editor: browse, collage, compress, annotate
   证件照一键换背景（白 / 标准蓝 / 红底互转，支持自定义颜色），
   标注工具（打码 / 矩形框 / 箭头 / 直线 / 画圈），复制到剪贴板
 - 批处理：批量压缩、改尺寸、转格式、证件照
+- 支持从资源管理器拖入图片（拼图 / 压缩 / 编辑页）
 
 ## 界面
 
-- Glassmorphism 2.0 设计规范
-- 深色/浅色双主题，一键切换
-- 无边框圆角窗口，自定义标题栏
-- 玻璃面板 + 渐变光晕背景
+- 晨雾 · Soft 风格：冷调浅蓝底色 + 白色悬浮卡片，大圆角与药丸按钮，留白充足
+- 深色 / 浅色双主题，一键切换；五个页面与关于 / 更新弹窗统一换新
+- 无边框圆角窗口 + 自定义标题栏，四周带柔和投影与边缘线
 
 ## 技术
 
@@ -30,16 +28,17 @@ RMBG-1.4 作为模型缺失时的兜底；AI 去背景与证件照换背景共�
 ## 目录结构
 
 ```
-拾光5.2.exe          主程序（免安装，双击即用）
-_internal/           运行库与模型（_internal/models/birefnet、_internal/models/rmbg）
+拾光5.4.exe          主程序（免安装，双击即用）
+_internal/           运行库与模型（_internal/models 下 birefnet / rmbg / u2net 三套）
 README.md            本文件
 WHATSNEW.md          版本更新日志
+LICENSE              MIT 许可证
 ```
 
 首次运行会在 exe 同目录生成 `.shiguang_ver` 版本标记文件，用于判断是否弹出更新说明。
 
 ## 版权
 
-本项目采用 [MIT License](LICENSE) 开源协议：可自由使用、复制、修改、分发，只需保留版权声明。
+本项目采用 MIT License 开源协议：可自由使用、复制、修改、分发，只需保留版权声明。
 
 反馈：shiguang.app@qq.com
